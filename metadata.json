@@ -1,0 +1,6 @@
+{
+  "name": "Windows 98 Web Edition",
+  "description": "A faithful, interactive browser-based Windows 98 operating system simulator with classic desktop, window manager, persistent virtual filesystem, productivity apps, and playable retro games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

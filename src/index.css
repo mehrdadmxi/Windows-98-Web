@@ -1,0 +1,524 @@
+@import "tailwindcss";
+
+:root {
+  --win-desktop: #008080;
+  --win-face: #c0c0c0;
+  --win-highlight: #ffffff;
+  --win-light: #dfdfdf;
+  --win-shadow: #808080;
+  --win-dark-shadow: #000000;
+  --win-text: #000000;
+  --win-disabled-text: #808080;
+  --win-window-bg: #ffffff;
+  --win-window-text: #000000;
+  --win-title-active: #000080;
+  --win-title-active-2: #1084d0;
+  --win-title-active-text: #ffffff;
+  --win-title-inactive: #808080;
+  --win-title-inactive-2: #b5b5b5;
+  --win-title-inactive-text: #c0c0c0;
+  --win-select: #000080;
+  --win-select-text: #ffffff;
+  --win-tooltip-bg: #ffffe1;
+  --win-tooltip-text: #000000;
+  --win-font: "MS Sans Serif", "Microsoft Sans Serif", "Tahoma", "Geneva", Arial, sans-serif;
+  --win-mono: "Fixedsys", "Lucida Console", "Courier New", monospace;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  font-family: var(--win-font);
+  font-size: 11px;
+  line-height: 1.25;
+  color: var(--win-text);
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
+  touch-action: manipulation;
+}
+
+* {
+  box-sizing: border-box;
+  border-radius: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: var(--win-font);
+  font-size: 11px;
+  color: var(--win-text);
+}
+
+/* Classic 3D Windows 98 borders */
+.win98-raised {
+  background-color: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-highlight),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-light);
+}
+
+.win98-raised-thin {
+  background-color: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-shadow),
+    inset 1px 1px var(--win-highlight);
+}
+
+.win98-sunken {
+  background-color: var(--win-window-bg);
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-shadow),
+    inset -2px -2px var(--win-light),
+    inset 2px 2px var(--win-dark-shadow);
+}
+
+.win98-sunken-thin {
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-shadow);
+}
+
+.win98-window {
+  background-color: var(--win-face);
+  color: var(--win-text);
+  padding: 3px;
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-light),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-highlight);
+}
+
+.win98-rebar-grip {
+  width: 3px;
+  height: 18px;
+  flex-shrink: 0;
+  background-color: var(--win-face);
+  box-shadow:
+    inset 1px 0 var(--win-highlight),
+    inset -1px 0 var(--win-shadow);
+}
+
+.win98-checker-bg {
+  background-color: var(--win-face);
+  background-image:
+    linear-gradient(45deg, var(--win-highlight) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--win-highlight) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--win-highlight) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--win-highlight) 75%);
+  background-size: 2px 2px;
+  background-position: 0 0, 0 1px, 1px -1px, -1px 0;
+}
+
+.win98-icon-sel-tint {
+  background-image:
+    linear-gradient(45deg, var(--win-select) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--win-select) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--win-select) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--win-select) 75%);
+  background-size: 2px 2px;
+  background-position: 0 0, 0 1px, 1px -1px, -1px 0;
+  opacity: 0.6;
+}
+
+.win98-resize-grip {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' shape-rendering='crispEdges'%3E%3Crect x='10' y='2' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='11' y='3' width='1' height='1' fill='%23808080'/%3E%3Crect x='10' y='4' width='1' height='1' fill='%23808080'/%3E%3Crect x='8' y='4' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='9' y='5' width='1' height='1' fill='%23808080'/%3E%3Crect x='8' y='6' width='1' height='1' fill='%23808080'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%23808080'/%3E%3Crect x='6' y='8' width='1' height='1' fill='%23808080'/%3E%3Crect x='10' y='6' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='11' y='7' width='1' height='1' fill='%23808080'/%3E%3Crect x='10' y='8' width='1' height='1' fill='%23808080'/%3E%3Crect x='8' y='8' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='9' y='9' width='1' height='1' fill='%23808080'/%3E%3Crect x='8' y='10' width='1' height='1' fill='%23808080'/%3E%3Crect x='4' y='8' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='5' y='9' width='1' height='1' fill='%23808080'/%3E%3Crect x='4' y='10' width='1' height='1' fill='%23808080'/%3E%3Crect x='10' y='10' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='11' y='11' width='1' height='1' fill='%23808080'/%3E%3Crect x='2' y='10' width='1' height='1' fill='%23ffffff'/%3E%3Crect x='3' y='11' width='1' height='1' fill='%23808080'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right bottom;
+}
+
+.win98-titlebar-active {
+  background: linear-gradient(90deg, var(--win-title-active) 0%, var(--win-title-active-2) 100%);
+  color: var(--win-title-active-text);
+}
+
+.win98-titlebar-inactive {
+  background: linear-gradient(90deg, var(--win-title-inactive) 0%, var(--win-title-inactive-2) 100%);
+  color: var(--win-title-inactive-text);
+}
+
+.win98-taskbar {
+  background-color: var(--win-face);
+  box-shadow:
+    inset 0 1px 0 var(--win-light),
+    inset 0 2px 0 var(--win-highlight);
+}
+
+.win98-btn {
+  background-color: var(--win-face);
+  color: var(--win-text);
+  border: none;
+  outline: none;
+  cursor: default;
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-highlight),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-light);
+}
+
+.win98-btn:active:not(:disabled),
+.win98-btn-pressed {
+  background-color: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-dark-shadow),
+    inset -2px -2px var(--win-light),
+    inset 2px 2px var(--win-shadow);
+}
+
+.win98-btn-pressed-checker {
+  background-image: linear-gradient(45deg, var(--win-light) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--win-light) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--win-light) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--win-light) 75%);
+  background-size: 2px 2px;
+  background-position: 0 0, 0 1px, 1px -1px, -1px 0;
+  background-color: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-dark-shadow),
+    inset -2px -2px var(--win-light),
+    inset 2px 2px var(--win-shadow);
+}
+
+.win98-btn:focus-visible {
+  outline: 1px dotted #000000;
+  outline-offset: -4px;
+}
+
+.win98-btn:disabled {
+  color: var(--win-disabled-text);
+  text-shadow: 1px 1px 0 var(--win-highlight);
+}
+
+.win98-btn-default {
+  box-shadow:
+    inset 0 0 0 1px #000000,
+    inset -2px -2px var(--win-dark-shadow),
+    inset 2px 2px var(--win-highlight),
+    inset -3px -3px var(--win-shadow),
+    inset 3px 3px var(--win-light);
+}
+
+.win98-flat-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--win-text);
+}
+
+.win98-flat-btn:hover:not(:disabled) {
+  box-shadow:
+    inset -1px -1px var(--win-shadow),
+    inset 1px 1px var(--win-highlight);
+}
+
+.win98-flat-btn:active:not(:disabled) {
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-shadow);
+}
+
+.win98-flat-btn:disabled {
+  color: var(--win-disabled-text);
+  text-shadow: 1px 1px 0 var(--win-highlight);
+}
+
+.win98-groupbox {
+  border: 1px solid var(--win-shadow);
+  box-shadow: inset 1px 1px 0 var(--win-highlight), 1px 1px 0 var(--win-highlight);
+  padding: 10px 8px 8px 8px;
+}
+
+.win98-hr {
+  border: 0;
+  border-top: 1px solid var(--win-shadow);
+  border-bottom: 1px solid var(--win-highlight);
+  height: 2px;
+}
+
+.win98-vr {
+  border-left: 1px solid var(--win-shadow);
+  border-right: 1px solid var(--win-highlight);
+  width: 2px;
+}
+
+.win98-tab {
+  background: var(--win-face);
+  padding: 3px 8px;
+  position: relative;
+  top: 2px;
+  box-shadow:
+    inset 1px 1px var(--win-highlight),
+    inset -1px 0 var(--win-dark-shadow),
+    inset 2px 2px var(--win-light),
+    inset -2px 0 var(--win-shadow);
+}
+
+.win98-tab-active {
+  z-index: 2;
+  padding-bottom: 5px;
+  top: 0;
+  margin-bottom: -1px;
+}
+
+.win98-panel {
+  background-color: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-highlight),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-light);
+}
+
+.win98-menu {
+  background-color: var(--win-face);
+  padding: 2px;
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-light),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-highlight);
+}
+
+.win98-menu-item:hover:not(:disabled),
+.win98-menu-item-active {
+  background-color: var(--win-select);
+  color: var(--win-select-text);
+}
+
+.win98-focus-dotted {
+  outline: 1px dotted #ffff00;
+  outline-offset: -1px;
+}
+
+/* Classic Win98 Scrollbars */
+::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+}
+::-webkit-scrollbar-track {
+  background-color: var(--win-face);
+  background-image: linear-gradient(45deg, var(--win-highlight) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--win-highlight) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--win-highlight) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--win-highlight) 75%);
+  background-size: 2px 2px;
+  background-position: 0 0, 0 1px, 1px -1px, -1px 0;
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-highlight),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-light);
+}
+::-webkit-scrollbar-button {
+  display: block;
+  width: 16px;
+  height: 16px;
+  background-color: var(--win-face);
+  background-repeat: no-repeat;
+  background-position: center;
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-highlight),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-light);
+}
+::-webkit-scrollbar-button:vertical:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath d='M4 2 L1 6 L7 6 Z' fill='%23000'/%3E%3C/svg%3E");
+}
+::-webkit-scrollbar-button:vertical:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath d='M1 2 L7 2 L4 6 Z' fill='%23000'/%3E%3C/svg%3E");
+}
+::-webkit-scrollbar-button:horizontal:decrement {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath d='M6 1 L2 4 L6 7 Z' fill='%23000'/%3E%3C/svg%3E");
+}
+::-webkit-scrollbar-button:horizontal:increment {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8' shape-rendering='crispEdges'%3E%3Cpath d='M2 1 L6 4 L2 7 Z' fill='%23000'/%3E%3C/svg%3E");
+}
+::-webkit-scrollbar-corner {
+  background-color: var(--win-face);
+}
+
+/* Optional authentic CRT Monitor scanline & phosphor glow overlay */
+.win98-crt-overlay {
+  pointer-events: none;
+  position: fixed;
+  inset: 0;
+  z-index: 10999;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.14) 0px,
+      rgba(0, 0, 0, 0.14) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(ellipse at center, rgba(255, 255, 255, 0.03) 0%, rgba(0, 0, 0, 0.24) 100%);
+  box-shadow: inset 0 0 60px rgba(0, 20, 15, 0.35);
+}
+
+.win98-crt-active {
+  filter: contrast(1.04) saturate(1.06);
+}
+
+/* Classic cursor polish */
+.win98-btn,
+.win98-menu-item {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+
+/* Classic Range Input */
+input[type="range"].win98-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].win98-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  background: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-shadow),
+    inset -2px -2px var(--win-light),
+    inset 2px 2px var(--win-dark-shadow);
+}
+input[type="range"].win98-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 21px;
+  margin-top: -9px;
+  background: var(--win-face);
+  box-shadow:
+    inset -1px -1px var(--win-dark-shadow),
+    inset 1px 1px var(--win-highlight),
+    inset -2px -2px var(--win-shadow),
+    inset 2px 2px var(--win-light);
+}
+
+/* Retro LCD font styling for Minesweeper */
+.win98-lcd {
+  background: #000000;
+  color: #ff0000;
+  font-family: "Courier New", monospace;
+  font-weight: 700;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.win98-start-banner {
+  background: linear-gradient(0deg, #000080 0%, #000080 72%, #1084d0 100%);
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+}
+
+.win98-checkbox {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 13px;
+  height: 13px;
+  background: var(--win-window-bg);
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-shadow),
+    inset -2px -2px var(--win-light),
+    inset 2px 2px var(--win-dark-shadow);
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+}
+
+.win98-checkbox:checked::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  background: #000000;
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+}
+
+.win98-radio {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50% !important;
+  background: var(--win-window-bg);
+  box-shadow:
+    inset -1px -1px var(--win-highlight),
+    inset 1px 1px var(--win-shadow),
+    inset -2px -2px var(--win-light),
+    inset 2px 2px var(--win-dark-shadow);
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+}
+
+.win98-radio:checked::before {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 50% !important;
+  background: #000000;
+}
+
+/* Boot progress animation */
+@keyframes win98-boot-bar {
+  0% { background-position: 0 0; }
+  100% { background-position: 400px 0; }
+}
+
+.win98-boot-strip {
+  background: linear-gradient(
+    90deg,
+    #88b5e8 0%,
+    #2566c9 25%,
+    #1c4ca8 50%,
+    #5f9ae3 75%,
+    #88b5e8 100%
+  );
+  background-size: 400px 100%;
+  animation: win98-boot-bar 2.2s linear infinite;
+}
+
+@keyframes win98-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.win98-cursor-blink {
+  animation: win98-blink 1s step-end infinite;
+}
+
+.win98-marquee {
+  border: 1px dotted #ffffff;
+  background: rgba(0, 0, 128, 0.2);
+}
+
+/* Subtle mobile usability enhancement while preserving Win98 aesthetic */
+@media (max-width: 640px) {
+  .win98-mobile-touch {
+    min-height: 28px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
