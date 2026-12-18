@@ -9,6 +9,9 @@ export interface CfEnv {
   ADMIN_PASSWORD?: string;
   ADMIN_SESSION_SECRET?: string;
   GEMINI_API_KEY?: string;
+  AI_API_KEY?: string;
+  AI_BASE_URL?: string;
+  AI_MODEL?: string;
   WINDOWS_REGISTRY?: KVLike;
 }
 

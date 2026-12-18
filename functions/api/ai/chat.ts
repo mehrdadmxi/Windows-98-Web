@@ -15,11 +15,82 @@ interface ChatTurn {
   text: string;
 }
 
+function resolveCustomChatUrl(rawBaseUrl: string): string | null {
+  try {
+    const parsed = new URL(rawBaseUrl.trim());
+    if (parsed.protocol !== 'https:') return null;
+    if (parsed.username || parsed.password) return null;
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host === 'localhost' ||
+      host.endsWith('.localhost') ||
+      host.endsWith('.local') ||
+      host === '::1' ||
+      host === '[::1]' ||
+      /^127\./.test(host) ||
+      /^10\./.test(host) ||
+      /^192\.168\./.test(host) ||
+      /^169\.254\./.test(host) ||
+      /^172\.(1[6-9]|2\d|3[01])\./.test(host) ||
+      /^0\./.test(host)
+    ) {
+      return null;
+    }
+    const cleanPath = parsed.pathname.replace(/\/+$/, '');
+    parsed.pathname = cleanPath.endsWith('/chat/completions')
+      ? cleanPath
+      : `${cleanPath}/chat/completions`;
+    parsed.search = '';
+    parsed.hash = '';
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function extractOpenAiReply(data: {
+  choices?: Array<{
+    message?: {
+      content?: string | Array<{ type?: string; text?: string }>;
+    };
+  }>;
+}): string {
+  const content = data?.choices?.[0]?.message?.content;
+  if (typeof content === 'string') return content.trim();
+  if (Array.isArray(content)) {
+    return content
+      .filter((part) => part && typeof part.text === 'string')
+      .map((part) => part.text!.trim())
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+  }
+  return '';
+}
+
 export async function onRequestPost(context: CfContext): Promise<Response> {
-  const apiKey = context.env.GEMINI_API_KEY;
-  if (!apiKey) {
+  const customApiKey = context.env.AI_API_KEY?.trim() || '';
+  const customBaseUrl = context.env.AI_BASE_URL?.trim() || '';
+  const customModel = context.env.AI_MODEL?.trim() || '';
+  const geminiApiKey = context.env.GEMINI_API_KEY?.trim() || '';
+
+  const useCustom = Boolean(customApiKey || customBaseUrl);
+  if (useCustom && (!customApiKey || !customBaseUrl || !customModel)) {
     return jsonResponse(
-      { error: 'GEMINI_API_KEY is not configured in Cloudflare Pages Variables and Secrets.' },
+      {
+        error:
+          'Custom AI provider is incomplete. Set AI_API_KEY, AI_BASE_URL, and AI_MODEL in Cloudflare Pages Variables and Secrets.',
+      },
+      503
+    );
+  }
+
+  if (!useCustom && !geminiApiKey) {
+    return jsonResponse(
+      {
+        error:
+          'AI is not configured yet. Set GEMINI_API_KEY, or set AI_API_KEY + AI_BASE_URL + AI_MODEL in Cloudflare Pages Variables and Secrets.',
+      },
       503
     );
   }
@@ -48,9 +119,67 @@ export async function onRequestPost(context: CfContext): Promise<Response> {
     return jsonResponse({ error: 'Invalid conversation payload.' }, 400);
   }
 
+  const recent = validMessages.slice(-14);
+
+  if (useCustom) {
+    const endpoint = resolveCustomChatUrl(customBaseUrl);
+    if (!endpoint) {
+      return jsonResponse(
+        { error: 'AI_BASE_URL must be a valid public https:// URL.' },
+        503
+      );
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${customApiKey}`,
+        },
+        body: JSON.stringify({
+          model: customModel,
+          messages: [
+            { role: 'system', content: SYSTEM_INSTRUCTION },
+            ...recent.map((m) => ({ role: m.role, content: m.text })),
+          ],
+        }),
+        signal: controller.signal,
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
+        error?: { message?: string } | string;
+      };
+
+      if (!res.ok) {
+        const errMsg =
+          typeof data?.error === 'string'
+            ? data.error
+            : data?.error?.message || `AI API returned HTTP ${res.status}.`;
+        return jsonResponse(
+          { error: errMsg },
+          res.status >= 400 && res.status < 600 ? res.status : 502
+        );
+      }
+
+      const reply = extractOpenAiReply(data);
+      if (!reply) {
+        return jsonResponse({ error: 'The AI model returned an empty response.' }, 502);
+      }
+
+      return jsonResponse({ reply, model: customModel });
+    } catch {
+      return jsonResponse({ error: 'Failed to reach the configured AI API service.' }, 502);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const requestedModel = typeof body.model === 'string' ? body.model : DEFAULT_MODEL;
   const model = ALLOWED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL;
-  const recent = validMessages.slice(-14);
   const input =
     recent.length === 1
       ? recent[0].text
@@ -61,7 +190,7 @@ export async function onRequestPost(context: CfContext): Promise<Response> {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+        'x-goog-api-key': geminiApiKey,
         'User-Agent': 'aistudio-build',
       },
       body: JSON.stringify({
