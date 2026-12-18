@@ -30,7 +30,7 @@ export interface AdminWindowsResponse {
   adminUsername: string;
 }
 
-export const DEFAULT_ADMIN_USERNAME = 'mehrddmxi';
+export const DEFAULT_ADMIN_USERNAME = 'mehrdadmxi';
 
 export function isReservedAdminUsername(name: string, adminUsername = DEFAULT_ADMIN_USERNAME): boolean {
   const n = name.trim().toLowerCase();
@@ -38,15 +38,24 @@ export function isReservedAdminUsername(name: string, adminUsername = DEFAULT_AD
 }
 
 export async function fetchAdminStatus(): Promise<AdminStatus> {
-  const res = await fetch('/api/admin/status');
-  if (!res.ok) {
+  try {
+    const res = await fetch('/api/admin/status');
+    const contentType = res.headers.get('content-type') || '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      return {
+        adminUsername: DEFAULT_ADMIN_USERNAME,
+        configuredViaEnv: false,
+        needsSetup: false,
+      };
+    }
+    return (await res.json()) as AdminStatus;
+  } catch {
     return {
       adminUsername: DEFAULT_ADMIN_USERNAME,
       configuredViaEnv: false,
       needsSetup: false,
     };
   }
-  return (await res.json()) as AdminStatus;
 }
 
 export async function claimAdminPassword(

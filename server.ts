@@ -76,7 +76,7 @@ const adminSessions = new Map<string, { username: string; expiresAt: number }>()
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
 function getAdminUsername(): string {
-  return process.env.ADMIN_USERNAME?.trim() || 'mehrddmxi';
+  return process.env.ADMIN_USERNAME?.trim() || 'mehrdadmxi';
 }
 
 function getEnvAdminPassword(): string {
