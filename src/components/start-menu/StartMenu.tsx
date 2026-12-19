@@ -3,6 +3,7 @@ import { AppId, IconName } from '../../types/os';
 import { useOSStore } from '../../state/useOSStore';
 import { Win98Icon } from '../icons/Win98Icons';
 import { vfs } from '../../filesystem/vfs';
+import { navigateToPath } from '../../config/legal';
 
 interface MenuEntry {
   id: string;
@@ -331,6 +332,29 @@ export const StartMenu: React.FC = () => {
             </React.Fragment>
           );
         })}
+        <div className="mt-auto border-t border-[var(--win-shadow)] shadow-[0_1px_0_var(--win-highlight)_inset] px-2 py-1.5 flex items-center justify-center gap-2 text-[10px]">
+          <a
+            href="/privacy"
+            onClick={(e) => {
+              setStartMenuOpen(false);
+              navigateToPath('/privacy', e);
+            }}
+            className="text-[#0000cc] underline hover:text-[#cc0000]"
+          >
+            Privacy
+          </a>
+          <span className="text-[#808080]">|</span>
+          <a
+            href="/terms"
+            onClick={(e) => {
+              setStartMenuOpen(false);
+              navigateToPath('/terms', e);
+            }}
+            className="text-[#0000cc] underline hover:text-[#cc0000]"
+          >
+            Terms
+          </a>
+        </div>
       </div>
     </div>
   );

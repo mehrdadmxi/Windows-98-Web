@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { vfs } from './filesystem/vfs';
 import { loadCustomIconPack } from './utils/iconPackManager';
 import { useOSStore } from './state/useOSStore';
@@ -13,6 +13,8 @@ import { WelcomeScreen } from './components/desktop/WelcomeScreen';
 import { ShutdownScreen } from './components/desktop/ShutdownScreen';
 import { ScreenSaver } from './components/desktop/ScreenSaver';
 import { SystemDialogs } from './components/dialogs/SystemDialogs';
+import { LegalPage } from './components/legal/LegalPage';
+import { normalizeRoutePath } from './config/legal';
 
 export default function App() {
   const bootPhase = useOSStore((s) => s.bootPhase);
@@ -28,6 +30,15 @@ export default function App() {
   const screenSaver = useOSStore((s) => s.preferences.screenSaver);
   const crtEffect = useOSStore((s) => s.preferences.crtEffect);
   const setScreenSaverActive = useOSStore((s) => s.setScreenSaverActive);
+  const [routePath, setRoutePath] = useState<string>(() =>
+    typeof window !== 'undefined' ? normalizeRoutePath(window.location.pathname) : '/'
+  );
+
+  useEffect(() => {
+    const onPopState = () => setRoutePath(normalizeRoutePath(window.location.pathname));
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   // Initialize IndexedDB Virtual File System & Custom Icon Pack
   useEffect(() => {
@@ -109,6 +120,13 @@ export default function App() {
       window.removeEventListener('keydown', reset);
     };
   }, [bootPhase, screenSaver, screenSaverWaitMinutes, setScreenSaverActive]);
+
+  if (routePath === '/privacy') {
+    return <LegalPage page="privacy" />;
+  }
+  if (routePath === '/terms') {
+    return <LegalPage page="terms" />;
+  }
 
   if (bootPhase === 'booting') {
     return <BootSequence />;

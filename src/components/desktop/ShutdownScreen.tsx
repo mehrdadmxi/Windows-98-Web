@@ -19,6 +19,7 @@ import {
   isReservedAdminUsername,
   loginAdmin,
 } from '../../utils/adminApi';
+import { navigateToPath } from '../../config/legal';
 
 type LogonTab = 'signin' | 'create';
 
@@ -541,6 +542,28 @@ export const ShutdownScreen: React.FC = () => {
                   </button>
                 )}
               </div>
+            </div>
+
+            {/* Legal links footer (Sign In & Create Account) */}
+            <div
+              dir="rtl"
+              className="mt-2.5 pt-2 border-t border-[var(--win-shadow)] shadow-[0_-1px_0_var(--win-highlight)_inset] flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-[10px] text-[#333]"
+            >
+              <a
+                href="/privacy"
+                onClick={(e) => navigateToPath('/privacy', e)}
+                className="text-[#0000cc] underline hover:text-[#cc0000]"
+              >
+                سیاست حفظ حریم خصوصی
+              </a>
+              <span className="text-[#808080]">•</span>
+              <a
+                href="/terms"
+                onClick={(e) => navigateToPath('/terms', e)}
+                className="text-[#0000cc] underline hover:text-[#cc0000]"
+              >
+                قوانین و شرایط استفاده
+              </a>
             </div>
           </div>
         </form>

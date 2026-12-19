@@ -3,6 +3,7 @@ import { useOSStore } from '../../state/useOSStore';
 import { Win98Icon } from '../icons/Win98Icons';
 import { TaskbarButton } from './TaskbarButton';
 import { soundEngine } from '../../utils/sounds';
+import { navigateToPath } from '../../config/legal';
 
 export const Taskbar: React.FC = () => {
   const windows = useOSStore((s) => s.windows);
@@ -209,6 +210,27 @@ export const Taskbar: React.FC = () => {
               }}
             />
           ))}
+        </div>
+
+        {/* Legal links (desktop taskbar footer) */}
+        <div className="hidden md:flex items-center gap-1.5 px-1.5 text-[10px] shrink-0">
+          <a
+            href="/privacy"
+            onClick={(e) => navigateToPath('/privacy', e)}
+            className="text-[#000080] underline hover:text-[#cc0000] whitespace-nowrap"
+            title="Privacy Policy"
+          >
+            Privacy
+          </a>
+          <span className="text-[#808080]">|</span>
+          <a
+            href="/terms"
+            onClick={(e) => navigateToPath('/terms', e)}
+            className="text-[#000080] underline hover:text-[#cc0000] whitespace-nowrap"
+            title="Terms of Service"
+          >
+            Terms
+          </a>
         </div>
 
         {/* System Tray */}

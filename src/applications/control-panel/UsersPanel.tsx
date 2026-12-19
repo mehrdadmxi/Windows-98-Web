@@ -15,6 +15,7 @@ import {
   verifyProfilePassword,
 } from '../../utils/userProfiles';
 import { isReservedAdminUsername, syncProfileToServer } from '../../utils/adminApi';
+import { navigateToPath } from '../../config/legal';
 
 export const UsersPanel: React.FC = () => {
   const profiles = useOSStore((s) => s.profiles);
@@ -446,6 +447,31 @@ export const UsersPanel: React.FC = () => {
               )}
             </>
           ) : null}
+        </div>
+      </div>
+
+      {/* Account Settings Legal Links */}
+      <div
+        dir="rtl"
+        className="win98-sunken-thin bg-[#dfdfdf] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] shrink-0"
+      >
+        <span className="text-[#333]">اسناد حقوقی و حریم خصوصی حساب:</span>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a
+            href="/privacy"
+            onClick={(e) => navigateToPath('/privacy', e)}
+            className="text-[#0000cc] underline hover:text-[#cc0000]"
+          >
+            سیاست حفظ حریم خصوصی (Privacy Policy)
+          </a>
+          <span className="text-[#808080]">|</span>
+          <a
+            href="/terms"
+            onClick={(e) => navigateToPath('/terms', e)}
+            className="text-[#0000cc] underline hover:text-[#cc0000]"
+          >
+            قوانین و شرایط استفاده (Terms of Service)
+          </a>
         </div>
       </div>
     </div>
