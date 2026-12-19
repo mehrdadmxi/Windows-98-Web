@@ -35,9 +35,11 @@ const SubmenuPanel: React.FC<{
           <React.Fragment key={entry.id}>
             <div
               className="relative"
-              onMouseEnter={() => setHoverId(entry.id)}
-              onMouseLeave={() => {
-                if (!hasSub) setHoverId(null);
+              onPointerEnter={(e) => {
+                if (e.pointerType === 'mouse') setHoverId(entry.id);
+              }}
+              onPointerLeave={(e) => {
+                if (e.pointerType === 'mouse' && !hasSub) setHoverId(null);
               }}
             >
               <button
@@ -49,7 +51,7 @@ const SubmenuPanel: React.FC<{
                 onClick={(e) => {
                   e.stopPropagation();
                   if (hasSub) {
-                    setHoverId(isActive ? null : entry.id);
+                    setHoverId((cur) => (cur === entry.id ? null : entry.id));
                   } else {
                     onLaunch(entry);
                   }
@@ -90,12 +92,29 @@ export const StartMenu: React.FC = () => {
   const openApp = useOSStore((s) => s.openApp);
   const openDialog = useOSStore((s) => s.openDialog);
   const taskbarPosition = useOSStore((s) => s.preferences.taskbarPosition);
+  const edition = useOSStore((s) => s.preferences.windowsEdition);
+  const userName = useOSStore((s) => s.preferences.userName) || 'User';
   const vfsVersion = useOSStore((s) => s.vfsVersion);
 
   const [hoverRootId, setHoverRootId] = useState<string | null>(null);
+  const [mobilePath, setMobilePath] = useState<string[]>([]);
+  const [isMobile, setIsMobile] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 640 : false
+  );
 
   useEffect(() => {
-    if (!startMenuOpen) setHoverRootId(null);
+    const mq = window.matchMedia('(max-width: 639px)');
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!startMenuOpen) {
+      setHoverRootId(null);
+      setMobilePath([]);
+    }
   }, [startMenuOpen]);
 
   useEffect(() => {
@@ -239,7 +258,7 @@ export const StartMenu: React.FC = () => {
     },
     {
       id: 'logoff',
-      label: `Log Off ${useOSStore.getState().preferences.userName || 'User'}...`,
+      label: `Log Off ${userName}...`,
       icon: 'logoff',
       onClick: () => openDialog({ type: 'logoff', title: 'Log Off Windows', icon: 'logoff' }),
     },
@@ -253,9 +272,6 @@ export const StartMenu: React.FC = () => {
 
   // Ensure React knows vfsVersion influences recentDocs
   void vfsVersion;
-
-  const edition = useOSStore((s) => s.preferences.windowsEdition);
-  const userName = useOSStore((s) => s.preferences.userName) || 'User';
 
   const handleLaunch = (entry: MenuEntry) => {
     setStartMenuOpen(false);
@@ -296,6 +312,7 @@ export const StartMenu: React.FC = () => {
           boxShadow: '0 20px 56px rgba(0, 0, 0, 0.24)',
         }}
         onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         <div className="p-5 pb-3 space-y-4">
           <div className="flex items-center justify-between">
@@ -427,6 +444,7 @@ export const StartMenu: React.FC = () => {
           boxShadow: '0 10px 36px rgba(0, 0, 0, 0.5)',
         }}
         onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         {/* Left Power Rail */}
         <div className="w-[44px] flex flex-col items-center justify-end py-2 gap-1.5 bg-black/25 shrink-0">
@@ -570,6 +588,7 @@ export const StartMenu: React.FC = () => {
           boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.6), 0 10px 32px rgba(0,0,0,0.45)',
         }}
         onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         {/* Left White Column */}
         <div className="flex-1 bg-white rounded-[4px] border border-[#64748b]/40 p-1.5 flex flex-col justify-between">
@@ -659,11 +678,28 @@ export const StartMenu: React.FC = () => {
     );
   }
 
+  // Compute active mobile drill-down level for classic Win98/2000 Start Menu
+  let mobileEntries: MenuEntry[] = rootEntries;
+  let mobileTitle: string | null = null;
+  if (isMobile && mobilePath.length > 0) {
+    let cursor: MenuEntry[] = rootEntries;
+    let foundTitle: string | null = null;
+    for (const seg of mobilePath) {
+      const match = cursor.find((e) => e.id === seg && e.submenu?.length);
+      if (!match) break;
+      foundTitle = match.label;
+      cursor = match.submenu!;
+    }
+    mobileEntries = cursor;
+    mobileTitle = foundTitle;
+  }
+
   return (
     <div
-      className="fixed left-0 z-[9800] win98-menu flex"
+      className="fixed left-0 z-[9800] win98-menu flex max-h-[calc(100dvh-40px)]"
       style={taskbarPosition === 'top' ? { top: 28 } : { bottom: 28 }}
       onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
       {/* Classic 21px Vertical Sidebar Banner */}
@@ -677,31 +713,56 @@ export const StartMenu: React.FC = () => {
       </div>
 
       {/* Menu Items */}
-      <div className="flex flex-col min-w-[168px] py-[1px]" role="menu">
-        {rootEntries.map((entry, idx) => {
+      <div
+        className={`flex flex-col py-[1px] ${isMobile ? 'min-w-[216px] max-w-[calc(100vw-30px)] overflow-y-auto' : 'min-w-[168px]'}`}
+        role="menu"
+      >
+        {isMobile && mobilePath.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="win98-menu-item w-full flex items-center gap-2 px-[7px] py-[6px] text-left font-bold whitespace-nowrap bg-[var(--win-light)]"
+              onClick={() => setMobilePath((prev) => prev.slice(0, -1))}
+            >
+              <span className="text-[12px] leading-none">‹</span>
+              <span className="flex-1 text-[11px] truncate">Back{mobileTitle ? ` (${mobileTitle})` : ''}</span>
+            </button>
+            <hr className="win98-hr my-[2px] mx-[2px]" />
+          </>
+        )}
+
+        {(isMobile ? mobileEntries : rootEntries).map((entry, idx) => {
           const hasSub = entry.submenu && entry.submenu.length > 0;
-          const isActive = hoverRootId === entry.id;
+          const isActive = !isMobile && hoverRootId === entry.id;
           return (
             <React.Fragment key={entry.id}>
               <div
                 className="relative"
-                onMouseEnter={() => setHoverRootId(entry.id)}
+                onPointerEnter={(e) => {
+                  if (!isMobile && e.pointerType === 'mouse') setHoverRootId(entry.id);
+                }}
               >
                 <button
                   type="button"
                   role="menuitem"
-                  className={`win98-menu-item w-full flex items-center gap-[8px] px-[7px] py-[5px] text-left whitespace-nowrap ${
+                  className={`win98-menu-item w-full flex items-center gap-[8px] px-[7px] ${
+                    isMobile ? 'py-[7px]' : 'py-[5px]'
+                  } text-left whitespace-nowrap ${
                     isActive ? 'win98-menu-item-active' : ''
                   }`}
                   onClick={() => {
                     if (hasSub) {
-                      setHoverRootId(isActive ? null : entry.id);
+                      if (isMobile) {
+                        setMobilePath((prev) => [...prev, entry.id]);
+                      } else {
+                        setHoverRootId((cur) => (cur === entry.id ? null : entry.id));
+                      }
                     } else {
                       handleLaunch(entry);
                     }
                   }}
                 >
-                  <Win98Icon name={entry.icon} size={24} />
+                  <Win98Icon name={entry.icon} size={isMobile ? 20 : 24} />
                   <span className="flex-1 text-[11px]">
                     <span className="underline">{entry.label.charAt(0)}</span>
                     {entry.label.slice(1)}
@@ -713,7 +774,7 @@ export const StartMenu: React.FC = () => {
                   )}
                 </button>
 
-                {hasSub && isActive && (
+                {!isMobile && hasSub && isActive && (
                   <div
                     className="absolute z-[9992]"
                     style={{

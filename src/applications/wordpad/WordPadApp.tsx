@@ -96,7 +96,12 @@ export const WordPadApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
   };
 
   const handleDownload = () => {
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${fileName}</title></head><body>${editorRef.current?.innerHTML || ''}</body></html>`;
+    const safeTitle = fileName
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${safeTitle}</title></head><body>${editorRef.current?.innerHTML || ''}</body></html>`;
     const blob = new Blob([html], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

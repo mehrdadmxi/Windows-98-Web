@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { ContextMenuItem } from '../../types/os';
-import { useOSStore } from '../../state/useOSStore';
 
 export interface AppMenuBarSection {
   label: string;
@@ -32,8 +31,8 @@ export const AppMenuBar: React.FC<{ sections: AppMenuBarSection[] }> = ({ sectio
                 : 'hover:bg-[var(--win-select)] hover:text-[var(--win-select-text)]'
             }`}
             onClick={() => setOpenIdx(openIdx === idx ? null : idx)}
-            onMouseEnter={() => {
-              if (openIdx !== null) setOpenIdx(idx);
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse' && openIdx !== null) setOpenIdx(idx);
             }}
           >
             <span className="underline">{section.label.charAt(0)}</span>

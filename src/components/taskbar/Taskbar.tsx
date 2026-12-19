@@ -222,6 +222,7 @@ export const Taskbar: React.FC = () => {
         onMouseLeave={() => setHovered(false)}
         onContextMenu={handleTaskbarContextMenu}
         onMouseDown={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
       >
         {edition === 'win11' ? (
           <>
@@ -244,6 +245,8 @@ export const Taskbar: React.FC = () => {
                 type="button"
                 onClick={() => setStartMenuOpen(!startMenuOpen)}
                 title="Start"
+                aria-label="Start"
+                aria-expanded={startMenuOpen}
                 className={`w-[38px] h-[38px] flex items-center justify-center rounded-[5px] shrink-0 transition-colors cursor-default ${
                   startMenuOpen ? 'bg-black/10' : 'hover:bg-white/70'
                 }`}
@@ -322,6 +325,8 @@ export const Taskbar: React.FC = () => {
                 type="button"
                 onClick={() => setStartMenuOpen(!startMenuOpen)}
                 title="Start"
+                aria-label="Start"
+                aria-expanded={startMenuOpen}
                 className="win7-start-orb flex items-center justify-center shrink-0 mr-1 -my-1 cursor-default"
                 style={{ zIndex: 9010 }}
               >
@@ -332,6 +337,8 @@ export const Taskbar: React.FC = () => {
                 type="button"
                 onClick={() => setStartMenuOpen(!startMenuOpen)}
                 title="Start"
+                aria-label="Start"
+                aria-expanded={startMenuOpen}
                 className={`w-[44px] h-[40px] flex items-center justify-center shrink-0 transition-colors cursor-default ${
                   startMenuOpen ? 'bg-white/20' : 'hover:bg-white/12'
                 }`}
@@ -348,7 +355,9 @@ export const Taskbar: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => setStartMenuOpen(!startMenuOpen)}
-                  className={`h-[22px] px-[5px] flex items-center gap-[4px] font-bold shrink-0 ${
+                  aria-label="Start"
+                  aria-expanded={startMenuOpen}
+                  className={`h-[24px] sm:h-[22px] px-[7px] sm:px-[5px] flex items-center gap-[4px] font-bold shrink-0 ${
                     startMenuOpen ? 'win98-btn-pressed' : 'win98-btn'
                   }`}
                 >
@@ -487,6 +496,7 @@ export const Taskbar: React.FC = () => {
           className="fixed right-2 z-[9600] win98-window p-2 w-[92px] flex flex-col items-center gap-1.5"
           style={isTop ? { top: tbHeight + 2 } : { bottom: tbHeight + 2 }}
           onMouseDown={(e) => e.stopPropagation()}
+          onPointerDown={(e) => e.stopPropagation()}
         >
           <div className="text-[11px] font-bold">Volume</div>
           <div className="h-[100px] flex items-center justify-center">

@@ -523,6 +523,14 @@ input[type="range"].win98-slider::-webkit-slider-thumb {
   font-variant-numeric: tabular-nums;
 }
 
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* =========================================================================
    WINDOWS 7 AERO GLASS EDITION ([data-os-edition="win7"])
    ========================================================================= */

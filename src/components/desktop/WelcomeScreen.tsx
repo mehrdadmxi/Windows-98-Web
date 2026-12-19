@@ -84,7 +84,7 @@ export const WelcomeScreen: React.FC = () => {
           </button>
         </div>
 
-        <div className="bg-white text-black grid grid-cols-[175px_1fr] min-h-[245px]">
+        <div className="bg-white text-black grid grid-cols-1 sm:grid-cols-[175px_1fr] min-h-[245px] max-h-[75dvh] overflow-y-auto">
           <div className="bg-[#f0f4fa] border-r border-[#c0c0c0] p-3 flex flex-col">
             <div className="mb-3 bg-white border border-[#d0d6e0] p-1.5">
               <img

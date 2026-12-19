@@ -42,6 +42,7 @@ const DialogShell: React.FC<{
     <div
       className="fixed inset-0 z-[9960] flex items-center justify-center bg-black/15 p-2"
       onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
     >
       <div
         className="win98-window max-w-full"

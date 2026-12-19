@@ -21,9 +21,11 @@ const MenuList: React.FC<{
           <div
             key={item.id || `${item.label}-${idx}`}
             className="relative"
-            onMouseEnter={() => setOpenSubIdx(hasSub ? idx : null)}
-            onMouseLeave={() => {
-              if (hasSub && openSubIdx === idx) setOpenSubIdx(null);
+            onPointerEnter={(e) => {
+              if (e.pointerType === 'mouse') setOpenSubIdx(hasSub ? idx : null);
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === 'mouse' && hasSub && openSubIdx === idx) setOpenSubIdx(null);
             }}
           >
             <button
@@ -58,7 +60,13 @@ const MenuList: React.FC<{
             {hasSub && openSubIdx === idx && (
               <div
                 className="absolute top-[-2px] z-[9999]"
-                style={{ left: depth > 0 ? 'calc(100% - 2px)' : 'calc(100% - 2px)' }}
+                style={
+                  typeof window !== 'undefined' && window.innerWidth < 520
+                    ? { left: 10, top: 'calc(100% - 2px)' }
+                    : depth >= 2
+                      ? { right: 'calc(100% - 2px)' }
+                      : { left: 'calc(100% - 2px)' }
+                }
               >
                 <MenuList items={item.submenu!} onClose={onClose} depth={depth + 1} />
               </div>
@@ -97,6 +105,7 @@ export const ContextMenu: React.FC = () => {
       className="fixed z-[9990]"
       style={{ left: pos.x, top: pos.y }}
       onMouseDown={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
       onContextMenu={(e) => e.preventDefault()}
     >
       <MenuList items={contextMenu.items} onClose={closeContextMenu} />

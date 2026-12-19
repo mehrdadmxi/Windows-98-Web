@@ -53,6 +53,8 @@ export interface CfEnv {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_REDIRECT_URI?: string;
+  GOOGLE_API_KEY?: string;
+  GOOGLE_PROJECT_NUMBER?: string;
   GOOGLE_PICKER_APP_ID?: string;
   GOOGLE_PICKER_API_KEY?: string;
   TOKEN_ENCRYPTION_KEY?: string;
