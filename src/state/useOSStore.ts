@@ -81,6 +81,7 @@ export const DEFAULT_DESKTOP_ICONS: DesktopIconItem[] = [
   { id: 'icon-solitaire', label: 'Solitaire', icon: 'solitaire', appId: 'solitaire', x: 80, y: 314 },
   { id: 'icon-pinball', label: '3D Pinball', icon: 'pinball', appId: 'pinball', x: 80, y: 390 },
   { id: 'icon-ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant', x: 156, y: 4, system: true },
+  { id: 'icon-cloud-storage', label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage', x: 156, y: 80, system: true },
 ];
 
 const WIN2K_MIGRATION_KEY = 'win2k_icon_pack_migrated_v1';
@@ -131,16 +132,28 @@ function loadDesktopIcons(profileId?: string): DesktopIconItem[] {
     if (!raw) return DEFAULT_DESKTOP_ICONS;
     const parsed = JSON.parse(raw) as DesktopIconItem[];
     if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_DESKTOP_ICONS;
+    let next = parsed;
+    let changed = false;
     // Automatically place the PixelBot AI icon next to existing icons for saved desktops
-    if (!parsed.some((ic) => ic.appId === 'ai-assistant')) {
-      const withAi: DesktopIconItem[] = [
-        ...parsed,
+    if (!next.some((ic) => ic.appId === 'ai-assistant')) {
+      next = [
+        ...next,
         { id: 'icon-ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant', x: 156, y: 4, system: true },
       ];
-      saveDesktopIcons(withAi, profileId);
-      return withAi;
+      changed = true;
     }
-    return parsed;
+    // Automatically place the Cloud Storage icon next to existing icons for saved desktops
+    if (!next.some((ic) => ic.appId === 'cloud-storage')) {
+      next = [
+        ...next,
+        { id: 'icon-cloud-storage', label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage', x: 156, y: 80, system: true },
+      ];
+      changed = true;
+    }
+    if (changed) {
+      saveDesktopIcons(next, profileId);
+    }
+    return next;
   } catch {
     return DEFAULT_DESKTOP_ICONS;
   }

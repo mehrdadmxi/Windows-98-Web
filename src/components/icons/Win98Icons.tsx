@@ -708,6 +708,21 @@ export const Win98Icon: React.FC<Win98IconProps> = ({ name, size = 32, className
         </svg>
       );
 
+    case 'cloud-drive':
+      return (
+        <svg {...props} shapeRendering="geometricPrecision">
+          <path
+            d="M9 24 H23.5 C26.5 24 29 21.6 29 18.7 C29 16 27 13.8 24.4 13.5 C23.6 9.5 20.1 6.5 16 6.5 C12.4 6.5 9.3 8.8 8.1 12.1 C5.2 12.6 3 15.1 3 18.1 C3 21.4 5.7 24 9 24 Z"
+            fill="#f4f8ff"
+            stroke="#1e3a5f"
+            strokeWidth="1.2"
+          />
+          <path d="M16 11.8 L11.1 20.2 L12.9 22.2 L17.6 14.4 Z" fill="#4285F4" />
+          <path d="M16 11.8 L20.9 20.2 H17.7 L14.4 14.5 Z" fill="#FBBC05" />
+          <path d="M11.1 20.2 H20.9 L19.3 22.2 H12.7 Z" fill="#34A853" />
+        </svg>
+      );
+
     case 'file-unknown':
     default:
       return (

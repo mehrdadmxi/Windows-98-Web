@@ -22,6 +22,7 @@ export type AppId =
   | 'hearts'
   | 'pinball'
   | 'ai-assistant'
+  | 'cloud-storage'
   | 'admin-console'
   | 'help';
 
@@ -122,7 +123,8 @@ export type IconName =
   | 'msg-question'
   | 'mail'
   | 'users'
-  | 'ai-robot';
+  | 'ai-robot'
+  | 'cloud-drive';
 
 export type VfsNodeType = 'drive' | 'folder' | 'file';
 

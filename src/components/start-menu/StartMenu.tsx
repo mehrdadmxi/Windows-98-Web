@@ -213,6 +213,7 @@ export const StartMenu: React.FC = () => {
         { id: 'ie', label: 'Internet Explorer', icon: 'ie', appId: 'ie' },
         { id: 'outlook', label: 'Outlook Express', icon: 'outlook', appId: 'outlook' },
         { id: 'ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
+        { id: 'cloud-storage', label: 'Cloud Storage (Drive)', icon: 'cloud-drive', appId: 'cloud-storage' },
       ],
     },
     {
@@ -295,6 +296,7 @@ export const StartMenu: React.FC = () => {
       { label: 'Terminal', icon: 'cmd', appId: 'cmd' },
       { label: 'Media', icon: 'media-player', appId: 'media-player' },
       { label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
+      { label: 'Cloud Drive', icon: 'cloud-drive', appId: 'cloud-storage' },
       { label: 'Solitaire', icon: 'solitaire', appId: 'solitaire' },
       { label: 'Mines', icon: 'minesweeper', appId: 'minesweeper' },
     ];
@@ -487,6 +489,7 @@ export const StartMenu: React.FC = () => {
         <div className="w-[180px] py-2 px-1 flex flex-col gap-0.5 border-r border-white/10 shrink-0 max-h-[340px] overflow-auto">
           {[
             { label: 'My Computer', icon: 'my-computer' as IconName, appId: 'my-computer' as AppId },
+            { label: 'Cloud Storage', icon: 'cloud-drive' as IconName, appId: 'cloud-storage' as AppId },
             { label: 'Control Panel', icon: 'control-panel' as IconName, appId: 'control-panel' as AppId },
             { label: 'Windows Editions', icon: 'display' as IconName, appId: 'control-panel' as AppId, params: { controlPanelPage: 'edition' } },
             { label: 'Notepad', icon: 'notepad' as IconName, appId: 'notepad' as AppId },
@@ -573,6 +576,7 @@ export const StartMenu: React.FC = () => {
       { label: 'Media Player', icon: 'media-player', appId: 'media-player' },
       { label: 'Command Prompt', icon: 'cmd', appId: 'cmd' },
       { label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
+      { label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage' },
     ];
     return (
       <div

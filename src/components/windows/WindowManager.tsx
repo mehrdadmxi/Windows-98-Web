@@ -21,6 +21,7 @@ const NetworkNeighborhoodApp = lazy(() => import('../../applications/network/Net
 const BriefcaseApp = lazy(() => import('../../applications/briefcase/BriefcaseApp'));
 const HelpApp = lazy(() => import('../../applications/help/HelpApp'));
 const AiRobotApp = lazy(() => import('../../applications/ai-assistant/AiRobotApp'));
+const CloudStorageApp = lazy(() => import('../../applications/cloud-storage/CloudStorageApp'));
 const AdminConsoleApp = lazy(() => import('../../applications/admin/AdminConsoleApp'));
 
 const MinesweeperApp = lazy(() => import('../../games/minesweeper/MinesweeperApp'));
@@ -67,6 +68,8 @@ function renderApp(win: WindowInstance) {
       return <ControlPanelApp win={win} />;
     case 'ai-assistant':
       return <AiRobotApp win={win} />;
+    case 'cloud-storage':
+      return <CloudStorageApp win={win} />;
     case 'admin-console':
       return <AdminConsoleApp win={win} />;
     case 'help':
