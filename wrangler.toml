@@ -1,0 +1,20 @@
+# Cloudflare Pages configuration for Windows 98 Web
+# Bindings use the verified production D1 database and KV namespace identifiers.
+# Do NOT store secrets in this file. Configure secrets in:
+# Cloudflare Dashboard -> Workers & Pages -> windows-98-web -> Settings -> Environment variables
+
+name = "windows-98-web"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-12-01"
+
+# Existing D1 database (windows-98-web)
+[[d1_databases]]
+binding = "D1"
+database_name = "windows-98-web"
+database_id = "5cc83be8-ee3c-483f-9a8a-5e6d47eca0b0"
+migrations_dir = "migrations"
+
+# Existing KV namespace (preserved unchanged)
+[[kv_namespaces]]
+binding = "WINDOWS_REGISTRY"
+id = "dc6e0aac55f348c0a845265c7560777e"

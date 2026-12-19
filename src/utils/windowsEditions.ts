@@ -123,16 +123,32 @@ export function applyWindowsEdition(editionId: WindowsEditionId): void {
   document.documentElement.dataset.osEdition = editionId;
 }
 
+export function getHexLuminance(hexColor: string): number | null {
+  if (!hexColor) return null;
+  let hex = hexColor.trim().replace('#', '');
+  if (hex.length === 3) {
+    hex = hex
+      .split('')
+      .map((ch) => ch + ch)
+      .join('');
+  }
+  if (hex.length !== 6 || !/^[0-9a-fA-F]{6}$/.test(hex)) return null;
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  return 0.299 * r + 0.587 * g + 0.114 * b;
+}
+
+const KNOWN_LIGHT_WALLPAPERS = new Set(['win11-bloom', 'clouds']);
+const KNOWN_DARK_WALLPAPERS = new Set(['win10-hero', 'win7-harmony', 'space', 'bliss', 'blue-rivets', 'carved-stone']);
+
 export function isLightWallpaper(wallpaperId: string, desktopColor: string): boolean {
-  if (wallpaperId === 'win11-bloom') return true;
-  if (wallpaperId === 'none') {
-    const hex = desktopColor.replace('#', '');
-    if (hex.length === 6) {
-      const r = parseInt(hex.slice(0, 2), 16);
-      const g = parseInt(hex.slice(2, 4), 16);
-      const b = parseInt(hex.slice(4, 6), 16);
-      return 0.299 * r + 0.587 * g + 0.114 * b > 175;
-    }
+  if (KNOWN_LIGHT_WALLPAPERS.has(wallpaperId)) return true;
+  if (KNOWN_DARK_WALLPAPERS.has(wallpaperId)) return false;
+  const lum = getHexLuminance(desktopColor);
+  if (lum !== null) {
+    return lum > 155;
   }
   return false;
 }
+

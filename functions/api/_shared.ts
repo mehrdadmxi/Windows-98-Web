@@ -1,10 +1,40 @@
+export interface KVPutOptions {
+  expirationTtl?: number;
+}
+
 export interface KVLike {
   get(key: string): Promise<string | null>;
-  put(key: string, value: string): Promise<void>;
+  put(key: string, value: string, options?: KVPutOptions): Promise<void>;
   delete(key: string): Promise<void>;
 }
 
+export interface D1ResultMeta {
+  changes?: number;
+  duration?: number;
+  last_row_id?: number;
+}
+
+export interface D1ResultLike<T = Record<string, unknown>> {
+  results?: T[];
+  success: boolean;
+  meta?: D1ResultMeta;
+}
+
+export interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  first<T = Record<string, unknown>>(colName?: string): Promise<T | null>;
+  run<T = Record<string, unknown>>(): Promise<D1ResultLike<T>>;
+  all<T = Record<string, unknown>>(): Promise<D1ResultLike<T>>;
+}
+
+export interface D1Like {
+  prepare(query: string): D1PreparedStatementLike;
+  batch<T = Record<string, unknown>>(statements: D1PreparedStatementLike[]): Promise<D1ResultLike<T>[]>;
+  exec(query: string): Promise<{ count: number; duration: number }>;
+}
+
 export interface CfEnv {
+  // Existing admin & AI configuration (preserved unchanged)
   ADMIN_USERNAME?: string;
   ADMIN_PASSWORD?: string;
   ADMIN_SESSION_SECRET?: string;
@@ -12,7 +42,22 @@ export interface CfEnv {
   AI_API_KEY?: string;
   AI_BASE_URL?: string;
   AI_MODEL?: string;
+
+  // Existing Cloudflare KV binding (preserved unchanged)
   WINDOWS_REGISTRY?: KVLike;
+
+  // Verified Cloudflare D1 binding (windows-98-web)
+  D1?: D1Like;
+
+  // Future Google OAuth / Drive Personal Storage variables (configured as Cloudflare Pages secrets/vars)
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_REDIRECT_URI?: string;
+  GOOGLE_PICKER_APP_ID?: string;
+  GOOGLE_PICKER_API_KEY?: string;
+  TOKEN_ENCRYPTION_KEY?: string;
+  APP_ORIGIN?: string;
+  CLOUD_STORAGE_ENABLED?: string;
 }
 
 export interface CfContext {

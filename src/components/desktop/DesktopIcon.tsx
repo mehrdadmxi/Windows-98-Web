@@ -10,6 +10,7 @@ interface DesktopIconProps {
   renaming: boolean;
   large?: boolean;
   hasWallpaper?: boolean;
+  isLightBg?: boolean;
   onPointerDown: (e: React.PointerEvent, icon: DesktopIconItem) => void;
   onDoubleClick: (icon: DesktopIconItem) => void;
   onContextMenu: (e: React.MouseEvent, icon: DesktopIconItem) => void;
@@ -23,6 +24,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   renaming,
   large,
   hasWallpaper,
+  isLightBg,
   onPointerDown,
   onDoubleClick,
   onContextMenu,
@@ -33,7 +35,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   const wallpaperId = useOSStore((s) => s.preferences.wallpaperId);
   const desktopColor = useOSStore((s) => s.preferences.desktopColor);
   const modern = isModernEdition(edition);
-  const lightBg = modern && isLightWallpaper(wallpaperId, desktopColor);
+  const lightBg = isLightBg ?? isLightWallpaper(wallpaperId, desktopColor);
 
   const [draft, setDraft] = useState(icon.label);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -53,16 +55,27 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   const containerStyle: React.CSSProperties = {
     left: icon.x,
     top: icon.y,
-    width: large ? 84 : modern ? 78 : 74,
-    padding: modern ? '4px 3px' : '2px 2px',
-    ...(modern && selected
+    width: large ? 84 : 76,
+    padding: '4px 2px',
+    ...(selected
       ? {
-          backgroundColor: lightBg ? 'rgba(0, 103, 192, 0.14)' : 'rgba(120, 190, 255, 0.25)',
-          border: lightBg ? '1px solid rgba(0, 103, 192, 0.4)' : '1px solid rgba(168, 218, 255, 0.55)',
-          borderRadius: edition === 'win11' ? '5px' : '2px',
+          backgroundColor: lightBg ? 'rgba(0, 103, 192, 0.12)' : 'rgba(255, 255, 255, 0.18)',
+          border: lightBg ? '1px solid rgba(0, 103, 192, 0.35)' : '1px solid rgba(255, 255, 255, 0.42)',
+          borderRadius: edition === 'win11' ? '6px' : edition === 'win7' ? '4px' : '2px',
+          backdropFilter: modern ? 'blur(4px)' : undefined,
         }
-      : {}),
+      : {
+          border: '1px solid transparent',
+        }),
   };
+
+  const labelShadow = hasWallpaper
+    ? lightBg
+      ? '0 1px 2px rgba(255, 255, 255, 0.96), 0 0 6px rgba(255, 255, 255, 0.85)'
+      : '0 1px 2px rgba(0, 0, 0, 0.92), 0 2px 6px rgba(0, 0, 0, 0.65)'
+    : lightBg
+      ? 'none'
+      : '0 1px 2px rgba(0, 0, 0, 0.65)';
 
   return (
     <div
@@ -80,9 +93,8 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
         onContextMenu(e, icon);
       }}
     >
-      <div className="relative flex items-center justify-center mb-[3px]">
+      <div className="relative flex items-center justify-center mb-[4px]">
         <Win98Icon name={icon.icon} size={iconSize} />
-        {!modern && selected && <div className="win98-icon-sel-tint absolute inset-0 pointer-events-none" />}
       </div>
 
       {renaming ? (
@@ -100,31 +112,25 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
             }
           }}
           onPointerDown={(e) => e.stopPropagation()}
-          className="w-full text-center bg-white text-black border border-black px-[2px] py-[1px] text-[11px] leading-tight outline-none"
+          className="w-full text-center bg-white text-black border border-[#0067c0] px-[3px] py-[1px] text-[11px] leading-tight outline-none"
         />
       ) : (
         <span
-          className={`text-center text-[11px] leading-[1.2] px-[2px] py-[1px] break-words max-w-full ${
-            !modern && selected ? 'win98-focus-dotted' : ''
-          }`}
-          style={
-            modern
-              ? {
-                  backgroundColor: 'transparent',
-                  color: lightBg ? '#0f172a' : '#ffffff',
-                  textShadow: lightBg
-                    ? '0 1px 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.85)'
-                    : '0 1px 3px rgba(0,0,0,0.92), 0 0 4px rgba(0,0,0,0.65)',
-                }
-              : {
-                  backgroundColor: selected
-                    ? 'var(--win-select)'
-                    : hasWallpaper
-                      ? 'var(--win-desktop)'
-                      : 'transparent',
-                  color: selected ? 'var(--win-select-text)' : '#ffffff',
-                }
-          }
+          className="text-center leading-[1.28] px-[1px] max-w-[82px]"
+          style={{
+            backgroundColor: 'transparent',
+            color: lightBg ? '#111827' : '#ffffff',
+            fontFamily: '"Segoe UI", "Tahoma", "Inter", system-ui, sans-serif',
+            fontSize: large ? '11.5px' : '10.5px',
+            fontWeight: lightBg ? 600 : 500,
+            letterSpacing: '0.005em',
+            textShadow: labelShadow,
+            overflowWrap: 'break-word',
+            wordBreak: 'normal',
+            textWrap: 'balance',
+            WebkitFontSmoothing: 'antialiased',
+            MozOsxFontSmoothing: 'grayscale',
+          }}
         >
           {icon.label}
         </span>

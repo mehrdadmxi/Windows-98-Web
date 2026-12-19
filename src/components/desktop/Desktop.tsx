@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { DesktopIconItem } from '../../types/os';
 import { useOSStore } from '../../state/useOSStore';
-import { getWallpaperStyle } from '../../utils/wallpapers';
+import { WALLPAPERS, getWallpaperStyle } from '../../utils/wallpapers';
 import { vfs } from '../../filesystem/vfs';
 import { DesktopIcon } from './DesktopIcon';
 import { soundEngine } from '../../utils/sounds';
-import { getTaskbarHeight } from '../../utils/windowsEditions';
+import { getTaskbarHeight, isLightWallpaper } from '../../utils/windowsEditions';
 
 interface Marquee {
   startX: number;
@@ -50,6 +50,77 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
     preferences.wallpaperMode,
     preferences.desktopColor
   );
+
+  const fallbackLightBg = isLightWallpaper(preferences.wallpaperId, preferences.desktopColor);
+  const [detectedLightBg, setDetectedLightBg] = useState<boolean>(fallbackLightBg);
+
+  useEffect(() => {
+    const wp = WALLPAPERS.find((w) => w.id === preferences.wallpaperId);
+    const fallback = isLightWallpaper(preferences.wallpaperId, preferences.desktopColor);
+    setDetectedLightBg(fallback);
+
+    if (!wp || wp.type !== 'image' || !wp.src) {
+      return;
+    }
+
+    let cancelled = false;
+    const img = new Image();
+    if (/^https?:\/\//i.test(wp.src)) {
+      img.crossOrigin = 'anonymous';
+    }
+    img.onload = () => {
+      if (cancelled) return;
+      try {
+        const w = 48;
+        const h = 32;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        // Paint desktop background color underneath so 'center' mode samples accurately
+        ctx.fillStyle = preferences.desktopColor || wp.defaultColor || '#008080';
+        ctx.fillRect(0, 0, w, h);
+
+        if (preferences.wallpaperMode === 'tile') {
+          const pat = ctx.createPattern(img, 'repeat');
+          if (pat) {
+            ctx.fillStyle = pat;
+            ctx.fillRect(0, 0, w, h);
+          } else {
+            ctx.drawImage(img, 0, 0, w, h);
+          }
+        } else if (preferences.wallpaperMode === 'center') {
+          const dw = Math.min(w, Math.max(12, Math.round(w * 0.65)));
+          const dh = Math.min(h, Math.max(10, Math.round((img.height / Math.max(1, img.width)) * dw)));
+          ctx.drawImage(img, Math.round((w - dw) / 2), Math.round((h - dh) / 2), dw, dh);
+        } else {
+          ctx.drawImage(img, 0, 0, w, h);
+        }
+
+        // Sample the left column region where desktop icons live
+        const sampleW = Math.max(8, Math.round(w * 0.35));
+        const data = ctx.getImageData(0, 0, sampleW, h).data;
+        let sum = 0;
+        let count = 0;
+        for (let i = 0; i < data.length; i += 4) {
+          sum += 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+          count += 1;
+        }
+        if (count > 0 && !cancelled) {
+          setDetectedLightBg(sum / count > 155);
+        }
+      } catch {
+        if (!cancelled) setDetectedLightBg(fallback);
+      }
+    };
+    img.src = wp.src;
+
+    return () => {
+      cancelled = true;
+    };
+  }, [preferences.wallpaperId, preferences.wallpaperMode, preferences.desktopColor]);
 
   const tbHeight = getTaskbarHeight(preferences.windowsEdition);
   const taskbarOffsetStyle: React.CSSProperties = preferences.taskbarAutoHide
@@ -437,6 +508,7 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
           renaming={renamingIconId === icon.id}
           large={preferences.iconSize === 'large'}
           hasWallpaper={preferences.wallpaperId !== 'none'}
+          isLightBg={detectedLightBg}
           onPointerDown={handleIconPointerDown}
           onDoubleClick={(ic) => openApp(ic.appId, ic.params)}
           onContextMenu={handleIconContextMenu}
