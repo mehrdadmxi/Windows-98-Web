@@ -207,9 +207,12 @@ export interface DialogInstance {
   data?: Record<string, unknown>;
 }
 
-export type IconPackId = 'win98' | 'win2000' | 'custom';
+export type WindowsEditionId = 'win98' | 'win2000' | 'win7' | 'win10' | 'win11';
+
+export type IconPackId = 'win98' | 'win2000' | 'win7' | 'win10' | 'win11' | 'custom';
 
 export interface SystemPreferences {
+  windowsEdition: WindowsEditionId;
   wallpaperId: string;
   wallpaperMode: 'fill' | 'center' | 'tile';
   desktopColor: string;

@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { IconName, IconPackId, WindowInstance } from '../../types/os';
+import { IconName, IconPackId, WindowInstance, WindowsEditionId } from '../../types/os';
 import { useOSStore } from '../../state/useOSStore';
 import { Win98Icon } from '../../components/icons/Win98Icons';
 import { WALLPAPERS, getWallpaperStyle } from '../../utils/wallpapers';
 import { COLOR_SCHEMES } from '../../utils/colorSchemes';
+import { WINDOWS_EDITIONS, getEditionPreset } from '../../utils/windowsEditions';
 import { soundEngine } from '../../utils/sounds';
 import { vfs } from '../../filesystem/vfs';
 import {
@@ -29,6 +30,7 @@ const PREVIEW_ICON_NAMES: Array<{ name: IconName; label: string }> = [
 
 type PageId =
   | 'index'
+  | 'edition'
   | 'display'
   | 'datetime'
   | 'mouse'
@@ -43,6 +45,7 @@ type PageId =
   | 'users';
 
 const ITEMS: Array<{ id: PageId; label: string; icon: IconName }> = [
+  { id: 'edition', label: 'Windows Edition & Themes', icon: 'windows-flag' },
   { id: 'users', label: 'Users', icon: 'users' },
   { id: 'display', label: 'Display', icon: 'display' },
   { id: 'datetime', label: 'Date/Time', icon: 'datetime' },
@@ -57,9 +60,19 @@ const ITEMS: Array<{ id: PageId; label: string; icon: IconName }> = [
   { id: 'system', label: 'System', icon: 'system' },
 ];
 
+const ICON_PACK_LABELS: Record<IconPackId, string> = {
+  win98: 'Windows 98 Classic',
+  win2000: 'Windows 2000 Style',
+  win7: 'Windows 7 Aero Glass',
+  win10: 'Windows 10 Fluent',
+  win11: 'Windows 11 Rounded',
+  custom: 'Custom Imported Pack',
+};
+
 export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
   const prefs = useOSStore((s) => s.preferences);
   const updatePreferences = useOSStore((s) => s.updatePreferences);
+  const applyEditionPreset = useOSStore((s) => s.applyEditionPreset);
   const resetPreferences = useOSStore((s) => s.resetPreferences);
   const bumpCustomIconVersion = useOSStore((s) => s.bumpCustomIconVersion);
   const customIconVersion = useOSStore((s) => s.customIconVersion);
@@ -75,8 +88,13 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
   );
   const [importingZip, setImportingZip] = useState(false);
   const [pendingSingleIcon, setPendingSingleIcon] = useState<IconName | null>(null);
+  const [selectedEditionId, setSelectedEditionId] = useState<WindowsEditionId>(prefs.windowsEdition);
   const zipInputRef = useRef<HTMLInputElement>(null);
   const singleIconInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setSelectedEditionId(prefs.windowsEdition);
+  }, [prefs.windowsEdition]);
 
   useEffect(() => {
     if (win.params?.controlPanelPage) {
@@ -157,6 +175,210 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
   };
 
   const renderPage = () => {
+    if (page === 'edition') {
+      const selectedPreset = getEditionPreset(selectedEditionId);
+      const activePreset = getEditionPreset(prefs.windowsEdition);
+      return (
+        <div className="flex-1 flex flex-col p-2.5 gap-2.5 overflow-auto min-h-0">
+          <div className="win98-raised px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-bold text-[12px]">Windows Edition & Visual Theme</div>
+              <div className="text-[11px] text-[#505050]">
+                Active: <strong>{activePreset.name}</strong> ({activePreset.versionLabel}) — Icons: <strong>{ICON_PACK_LABELS[prefs.iconPack]}</strong>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              <button
+                type="button"
+                className="win98-btn px-2.5 py-1 text-[11px]"
+                onClick={() => {
+                  setPage('display');
+                  setDisplayTab('icons');
+                }}
+              >
+                Customize Icons...
+              </button>
+              <button
+                type="button"
+                className="win98-btn px-2.5 py-1 text-[11px]"
+                onClick={() => {
+                  setPage('display');
+                  setDisplayTab('bg');
+                }}
+              >
+                Wallpapers...
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            {WINDOWS_EDITIONS.map((ed) => {
+              const isSelected = selectedEditionId === ed.id;
+              const isActive = prefs.windowsEdition === ed.id;
+              const thumbStyle = getWallpaperStyle(ed.defaultWallpaperId, 'fill', ed.defaultDesktopColor);
+
+              return (
+                <button
+                  key={ed.id}
+                  type="button"
+                  onClick={() => setSelectedEditionId(ed.id)}
+                  onDoubleClick={() => applyEditionPreset(ed.id, 'all')}
+                  className={`text-left flex flex-col overflow-hidden transition-all cursor-default ${
+                    isSelected
+                      ? 'outline-2 outline-[var(--win-select)] ring-1 ring-[var(--win-select)] bg-white'
+                      : 'border border-[var(--win-shadow)] bg-white hover:bg-[#f4f8ff]'
+                  }`}
+                  style={{ borderRadius: ed.previewWindowRadius > 0 ? 6 : 0 }}
+                >
+                  {/* Live Mini Desktop Preview */}
+                  <div
+                    className="relative w-full h-[106px] overflow-hidden border-b border-black/15"
+                    style={thumbStyle}
+                  >
+                    {/* Mini Icons */}
+                    <div className="absolute top-2 left-2 flex flex-col gap-1.5">
+                      <Win98Icon name="my-computer" size={18} packOverride={ed.defaultIconPack} />
+                      <Win98Icon name="folder" size={18} packOverride={ed.defaultIconPack} />
+                      <Win98Icon name="recycle-bin-empty" size={18} packOverride={ed.defaultIconPack} />
+                    </div>
+
+                    {/* Mini Window Chrome */}
+                    <div
+                      className="absolute right-2.5 top-3.5 w-[112px] h-[58px] overflow-hidden shadow-md border border-black/30 flex flex-col"
+                      style={{
+                        background: ed.previewWindowBg,
+                        borderRadius: ed.previewWindowRadius > 0 ? Math.min(ed.previewWindowRadius, 6) : 0,
+                      }}
+                    >
+                      <div
+                        className="h-[13px] px-1.5 flex items-center justify-between text-[7.5px] text-white font-bold shrink-0"
+                        style={{
+                          background:
+                            ed.id === 'win7'
+                              ? 'linear-gradient(180deg, rgba(160,205,245,0.92), rgba(43,130,217,0.85))'
+                              : ed.id === 'win11'
+                              ? '#f3f3f3'
+                              : ed.id === 'win10'
+                              ? '#ffffff'
+                              : ed.previewAccent,
+                          color: ed.id === 'win10' || ed.id === 'win11' ? '#1a1a1a' : '#ffffff',
+                          borderBottom: ed.id === 'win10' || ed.id === 'win11' ? '1px solid rgba(0,0,0,0.08)' : 'none',
+                        }}
+                      >
+                        <span>{ed.shortName}</span>
+                        <span className="flex items-center gap-[2px] text-[7px] opacity-80">
+                          <span>–</span>
+                          <span>□</span>
+                          <span style={{ color: ed.id === 'win7' ? '#fecaca' : undefined }}>×</span>
+                        </span>
+                      </div>
+                      <div className="flex-1 p-1.5 flex items-center justify-center gap-1.5">
+                        <Win98Icon name="ie" size={16} packOverride={ed.defaultIconPack} />
+                        <Win98Icon name="notepad" size={16} packOverride={ed.defaultIconPack} />
+                        <Win98Icon name="control-panel" size={16} packOverride={ed.defaultIconPack} />
+                      </div>
+                    </div>
+
+                    {/* Mini Taskbar */}
+                    <div
+                      className="absolute bottom-0 left-0 right-0 flex items-center px-1.5 gap-1 border-t border-white/25"
+                      style={{
+                        height: ed.id === 'win11' ? 18 : 15,
+                        background: ed.previewTaskbarBg,
+                        justifyContent: ed.id === 'win11' ? 'center' : 'flex-start',
+                      }}
+                    >
+                      {ed.id === 'win7' ? (
+                        <div className="w-[11px] h-[11px] rounded-full bg-gradient-to-b from-[#7ad2ff] via-[#1c89d9] to-[#0a4b88] border border-white/60 shrink-0" />
+                      ) : (
+                        <Win98Icon name="windows-flag" size={11} packOverride={ed.defaultIconPack} />
+                      )}
+                      <div
+                        className="h-[8px] w-[28px] shrink-0"
+                        style={{
+                          background:
+                            ed.id === 'win11'
+                              ? 'rgba(0,103,192,0.22)'
+                              : ed.id === 'win10'
+                              ? 'rgba(255,255,255,0.22)'
+                              : ed.id === 'win7'
+                              ? 'rgba(255,255,255,0.4)'
+                              : 'rgba(255,255,255,0.75)',
+                          borderRadius: ed.id === 'win11' ? 3 : ed.id === 'win7' ? 2 : 0,
+                          borderBottom: ed.id === 'win10' ? '1.5px solid #60cdff' : undefined,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Card Details */}
+                  <div className="p-2.5 flex-1 flex flex-col justify-between gap-1 text-[#1a1a1a]">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-[12px]">{ed.name}</span>
+                        <span className="text-[10px] text-[#64748b] tabular-nums">
+                          {isActive ? 'Active' : ed.era}
+                        </span>
+                      </div>
+                      <p className="text-[10.5px] leading-snug text-[#4b5563] mt-1">
+                        {ed.description}
+                      </p>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Action Bar for Selected Edition */}
+          <div className="win98-raised p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <Win98Icon name="windows-flag" size={28} packOverride={selectedPreset.defaultIconPack} />
+              <div className="leading-tight">
+                <div className="font-bold text-[12px]">
+                  Selected: {selectedPreset.name}
+                  {prefs.windowsEdition === selectedPreset.id ? ' (Currently Active)' : ''}
+                </div>
+                <div className="text-[10.5px] text-[#505050]">
+                  {selectedPreset.versionLabel} — Includes custom window chrome, taskbar, Start Menu, wallpaper & SVG icons.
+                </div>
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-1.5 shrink-0">
+              <button
+                type="button"
+                className="win98-btn px-3 py-1 font-bold"
+                onClick={() => applyEditionPreset(selectedPreset.id, 'all')}
+              >
+                Apply Complete Edition
+              </button>
+              <button
+                type="button"
+                className="win98-btn px-2.5 py-1"
+                onClick={() => applyEditionPreset(selectedPreset.id, 'theme')}
+              >
+                Theme Only
+              </button>
+              <button
+                type="button"
+                className="win98-btn px-2.5 py-1"
+                onClick={() => applyEditionPreset(selectedPreset.id, 'icons')}
+              >
+                Icons Only
+              </button>
+              <button
+                type="button"
+                className="win98-btn px-2.5 py-1"
+                onClick={() => applyEditionPreset(selectedPreset.id, 'wallpaper')}
+              >
+                Wallpaper Only
+              </button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     if (page === 'index') {
       return (
         <div className="win98-sunken flex-1 bg-white p-3 overflow-auto">
@@ -324,6 +546,9 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
                   Enable CRT monitor scanlines and phosphor glow
                 </label>
                 <div className="flex flex-wrap gap-2">
+                  <button type="button" className="win98-btn px-3 py-1 font-bold" onClick={() => setPage('edition')}>
+                    Windows Edition & Themes...
+                  </button>
                   <button type="button" className="win98-btn px-3 py-1" onClick={() => setDisplayTab('icons')}>
                     Icon Pack...
                   </button>
@@ -357,7 +582,10 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
                     {([
                       ['win98', 'Windows 98 Classic', 'Original flat 16-color/pixel-art Windows 98 icons'],
                       ['win2000', 'Windows 2000 Style', 'Built-in 256-color isometric Windows 2000 style icons'],
-                      ['custom', 'Custom Imported Pack (.zip)', customMeta ? `${customMeta.count} icon(s) from ${customMeta.fileName}` : 'Import your own Windows 2000 .zip icon pack below'],
+                      ['win7', 'Windows 7 Aero Glass', 'Glossy 3D Aero glass icons with luminous gradients'],
+                      ['win10', 'Windows 10 Fluent', 'Crisp flat geometric Fluent/Metro system icons'],
+                      ['win11', 'Windows 11 Rounded', 'Soft rounded 2.5D Fluent gradient icons'],
+                      ['custom', 'Custom Imported Pack (.zip)', customMeta ? `${customMeta.count} icon(s) from ${customMeta.fileName}` : 'Import your own Windows .zip icon pack below'],
                     ] as Array<[IconPackId, string, string]>).map(([id, title, desc]) => (
                       <label key={id} className="flex items-start gap-2 cursor-pointer p-1 hover:bg-[#efefef]">
                         <input
@@ -367,10 +595,16 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
                           checked={prefs.iconPack === id}
                           onChange={() => updatePreferences({ iconPack: id })}
                         />
-                        <div className="leading-tight">
+                        <div className="leading-tight flex-1">
                           <div className="font-bold text-[11px]">{title}</div>
                           <div className="text-[10px] text-[#505050]">{desc}</div>
                         </div>
+                        {id !== 'custom' && (
+                          <div className="flex items-center gap-1 shrink-0 self-center">
+                            <Win98Icon name="my-computer" size={18} packOverride={id} />
+                            <Win98Icon name="folder" size={18} packOverride={id} />
+                          </div>
+                        )}
                       </label>
                     ))}
                   </div>
@@ -380,7 +614,7 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
                   <div className="flex items-center justify-between mb-1">
                     <span className="font-bold text-[11px]">Preview (click an icon to replace it):</span>
                     <span className="text-[10px] text-[#505050]">
-                      Active: {prefs.iconPack === 'win2000' ? 'Windows 2000 Style' : prefs.iconPack === 'custom' ? 'Custom Pack' : 'Windows 98'}
+                      Active: {ICON_PACK_LABELS[prefs.iconPack]}
                     </span>
                   </div>
                   <div className="win98-sunken bg-white p-2 grid grid-cols-5 gap-2">
@@ -432,7 +666,7 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
               <div className="space-y-3">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" className="win98-checkbox" checked={prefs.showBootSequence} onChange={(e) => updatePreferences({ showBootSequence: e.target.checked })} />
-                  Show Windows 98 startup boot sequence on load
+                  Show {getEditionPreset(prefs.windowsEdition).name} startup boot sequence on load
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input type="checkbox" className="win98-checkbox" checked={prefs.showWelcomeOnStart} onChange={(e) => updatePreferences({ showWelcomeOnStart: e.target.checked })} />
@@ -524,7 +758,16 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
           <Win98Icon name="my-computer" size={56} />
           <div className="space-y-2 text-[11px]">
             <div className="font-bold text-[13px]">System:</div>
-            <div className="pl-3">Microsoft Windows 98 Web Edition<br />Version 4.10.1998</div>
+            <div className="pl-3">
+              Microsoft {getEditionPreset(prefs.windowsEdition).name}
+              <br />
+              {getEditionPreset(prefs.windowsEdition).versionLabel}
+            </div>
+            <div className="pt-1">
+              <button type="button" className="win98-btn px-2.5 py-0.5 text-[11px]" onClick={() => setPage('edition')}>
+                Change Windows Edition...
+              </button>
+            </div>
             <div className="font-bold text-[13px]">Registered to:</div>
             <div className="pl-3">
               <input

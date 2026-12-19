@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { DesktopIconItem } from '../../types/os';
+import { useOSStore } from '../../state/useOSStore';
+import { isLightWallpaper, isModernEdition } from '../../utils/windowsEditions';
 import { Win98Icon } from '../icons/Win98Icons';
 
 interface DesktopIconProps {
@@ -27,6 +29,12 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   onRenameCommit,
   onRenameCancel,
 }) => {
+  const edition = useOSStore((s) => s.preferences.windowsEdition);
+  const wallpaperId = useOSStore((s) => s.preferences.wallpaperId);
+  const desktopColor = useOSStore((s) => s.preferences.desktopColor);
+  const modern = isModernEdition(edition);
+  const lightBg = modern && isLightWallpaper(wallpaperId, desktopColor);
+
   const [draft, setDraft] = useState(icon.label);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -40,18 +48,27 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     }
   }, [renaming, icon.label]);
 
-  const iconSize = large ? 40 : 32;
+  const iconSize = large ? 40 : modern ? 36 : 32;
+
+  const containerStyle: React.CSSProperties = {
+    left: icon.x,
+    top: icon.y,
+    width: large ? 84 : modern ? 78 : 74,
+    padding: modern ? '4px 3px' : '2px 2px',
+    ...(modern && selected
+      ? {
+          backgroundColor: lightBg ? 'rgba(0, 103, 192, 0.14)' : 'rgba(120, 190, 255, 0.25)',
+          border: lightBg ? '1px solid rgba(0, 103, 192, 0.4)' : '1px solid rgba(168, 218, 255, 0.55)',
+          borderRadius: edition === 'win11' ? '5px' : '2px',
+        }
+      : {}),
+  };
 
   return (
     <div
       data-desktop-icon-id={icon.id}
       className="absolute flex flex-col items-center cursor-default select-none touch-none"
-      style={{
-        left: icon.x,
-        top: icon.y,
-        width: large ? 82 : 74,
-        padding: '2px 2px',
-      }}
+      style={containerStyle}
       onPointerDown={(e) => onPointerDown(e, icon)}
       onDoubleClick={(e) => {
         e.stopPropagation();
@@ -65,7 +82,7 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
     >
       <div className="relative flex items-center justify-center mb-[3px]">
         <Win98Icon name={icon.icon} size={iconSize} />
-        {selected && <div className="win98-icon-sel-tint absolute inset-0 pointer-events-none" />}
+        {!modern && selected && <div className="win98-icon-sel-tint absolute inset-0 pointer-events-none" />}
       </div>
 
       {renaming ? (
@@ -87,17 +104,27 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
         />
       ) : (
         <span
-          className={`text-center text-[11px] leading-[1.18] px-[2px] py-[1px] break-words max-w-full ${
-            selected ? 'win98-focus-dotted' : ''
+          className={`text-center text-[11px] leading-[1.2] px-[2px] py-[1px] break-words max-w-full ${
+            !modern && selected ? 'win98-focus-dotted' : ''
           }`}
-          style={{
-            backgroundColor: selected
-              ? 'var(--win-select)'
-              : hasWallpaper
-                ? 'var(--win-desktop)'
-                : 'transparent',
-            color: selected ? 'var(--win-select-text)' : '#ffffff',
-          }}
+          style={
+            modern
+              ? {
+                  backgroundColor: 'transparent',
+                  color: lightBg ? '#0f172a' : '#ffffff',
+                  textShadow: lightBg
+                    ? '0 1px 2px rgba(255,255,255,0.95), 0 0 6px rgba(255,255,255,0.85)'
+                    : '0 1px 3px rgba(0,0,0,0.92), 0 0 4px rgba(0,0,0,0.65)',
+                }
+              : {
+                  backgroundColor: selected
+                    ? 'var(--win-select)'
+                    : hasWallpaper
+                      ? 'var(--win-desktop)'
+                      : 'transparent',
+                  color: selected ? 'var(--win-select-text)' : '#ffffff',
+                }
+          }
         >
           {icon.label}
         </span>

@@ -3,6 +3,7 @@ import { WindowInstance } from '../../types/os';
 import { useOSStore } from '../../state/useOSStore';
 import { WindowTitleBar } from './WindowTitleBar';
 import { WindowContent } from './WindowContent';
+import { getTaskbarHeight } from '../../utils/windowsEditions';
 
 interface DesktopWindowProps {
   win: WindowInstance;
@@ -18,6 +19,7 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({ win, active, child
   const maximizeWindow = useOSStore((s) => s.maximizeWindow);
   const closeWindow = useOSStore((s) => s.closeWindow);
   const updateWindowBounds = useOSStore((s) => s.updateWindowBounds);
+  const edition = useOSStore((s) => s.preferences.windowsEdition);
   const windowRef = useRef<HTMLDivElement>(null);
 
   if (win.state === 'minimized') return null;
@@ -52,7 +54,8 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({ win, active, child
       target.removeEventListener('pointercancel', onUp);
       const vw = window.innerWidth;
       const vh = window.innerHeight;
-      const tb = useOSStore.getState().preferences.taskbarAutoHide ? 0 : 28;
+      const prefs = useOSStore.getState().preferences;
+      const tb = prefs.taskbarAutoHide ? 0 : getTaskbarHeight(prefs.windowsEdition);
       if (ev.clientY <= 4 && win.maximizable) {
         maximizeWindow(win.id);
       } else if (ev.clientX <= 4 && win.resizable) {
@@ -152,7 +155,9 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({ win, active, child
         onClose={() => closeWindow(win.id)}
       />
 
-      <WindowContent className="mt-[2px]">{children}</WindowContent>
+      <WindowContent className={edition === 'win10' || edition === 'win11' ? 'mt-0' : 'mt-[2px]'}>
+        {children}
+      </WindowContent>
 
       {/* Resize handles */}
       {win.resizable && !isMax && (
@@ -164,7 +169,12 @@ export const DesktopWindow: React.FC<DesktopWindowProps> = ({ win, active, child
           <div onPointerDown={startResize('nw')} className="absolute left-[-2px] top-[-2px] w-[8px] h-[8px] cursor-nwse-resize touch-none" />
           <div onPointerDown={startResize('ne')} className="absolute right-[-2px] top-[-2px] w-[8px] h-[8px] cursor-nesw-resize touch-none" />
           <div onPointerDown={startResize('sw')} className="absolute left-[-2px] bottom-[-2px] w-[8px] h-[8px] cursor-nesw-resize touch-none" />
-          <div onPointerDown={startResize('se')} className="win98-resize-grip absolute right-[2px] bottom-[2px] w-[12px] h-[12px] cursor-nwse-resize touch-none z-20" />
+          <div
+            onPointerDown={startResize('se')}
+            className={`${
+              edition === 'win98' || edition === 'win2000' ? 'win98-resize-grip' : ''
+            } absolute right-[2px] bottom-[2px] w-[12px] h-[12px] cursor-nwse-resize touch-none z-20`}
+          />
         </>
       )}
     </div>

@@ -25,11 +25,14 @@ import {
   updateUserProfile,
 } from '../utils/userProfiles';
 import { logoutAdmin, syncProfileToServer } from '../utils/adminApi';
+import { applyWindowsEdition, getEditionPreset } from '../utils/windowsEditions';
+import { WindowsEditionId } from '../types/os';
 
 const PREFS_KEY = 'win98_preferences_v1';
 const ICONS_KEY = 'win98_desktop_icons_v1';
 
 export const DEFAULT_PREFERENCES: SystemPreferences = {
+  windowsEdition: 'win2000',
   wallpaperId: 'none',
   wallpaperMode: 'fill',
   desktopColor: '#008080',
@@ -105,7 +108,12 @@ function loadPreferences(profileId?: string): SystemPreferences {
       savePreferences(next, profileId);
       return next;
     }
-    return { ...DEFAULT_PREFERENCES, ...parsed, iconPack: parsed.iconPack ?? 'win2000' };
+    return {
+      ...DEFAULT_PREFERENCES,
+      ...parsed,
+      windowsEdition: parsed.windowsEdition ?? (parsed.iconPack === 'win98' ? 'win98' : 'win2000'),
+      iconPack: parsed.iconPack ?? 'win2000',
+    };
   } catch {
     return DEFAULT_PREFERENCES;
   }
@@ -228,6 +236,7 @@ interface OSStore {
 
   // Preferences
   updatePreferences: (patch: Partial<SystemPreferences>) => void;
+  applyEditionPreset: (editionId: WindowsEditionId, mode?: 'all' | 'theme' | 'icons' | 'wallpaper') => void;
   resetPreferences: () => void;
 
   // VFS state helpers
@@ -247,6 +256,7 @@ interface OSStore {
 }
 
 const initialPrefs = loadPreferences();
+applyWindowsEdition(initialPrefs.windowsEdition);
 applyColorScheme(initialPrefs.colorSchemeId, initialPrefs.desktopColor);
 soundEngine.configure({
   enabled: initialPrefs.soundEnabled,
@@ -714,7 +724,10 @@ export const useOSStore = create<OSStore>((set, get) => ({
       if (patch.userName !== undefined && patch.userName.trim()) {
         nextProfiles = updateUserProfile(state.activeProfileId, { name: patch.userName.trim() });
       }
-      if (patch.colorSchemeId !== undefined || patch.desktopColor !== undefined) {
+      if (patch.windowsEdition !== undefined) {
+        applyWindowsEdition(next.windowsEdition);
+      }
+      if (patch.colorSchemeId !== undefined || patch.desktopColor !== undefined || patch.windowsEdition !== undefined) {
         applyColorScheme(next.colorSchemeId, next.desktopColor);
       }
       soundEngine.configure({
@@ -727,8 +740,27 @@ export const useOSStore = create<OSStore>((set, get) => ({
     });
   },
 
+  applyEditionPreset: (editionId, mode = 'all') => {
+    const preset = getEditionPreset(editionId);
+    const patch: Partial<SystemPreferences> = {};
+    if (mode === 'all' || mode === 'theme') {
+      patch.windowsEdition = preset.id;
+      patch.colorSchemeId = preset.defaultColorSchemeId;
+      patch.desktopColor = preset.defaultDesktopColor;
+    }
+    if (mode === 'all' || mode === 'icons') {
+      patch.iconPack = preset.defaultIconPack;
+    }
+    if (mode === 'all' || mode === 'wallpaper') {
+      patch.wallpaperId = preset.defaultWallpaperId;
+      patch.desktopColor = preset.defaultDesktopColor;
+    }
+    get().updatePreferences(patch);
+  },
+
   resetPreferences: () => {
     savePreferences(DEFAULT_PREFERENCES);
+    applyWindowsEdition(DEFAULT_PREFERENCES.windowsEdition);
     applyColorScheme(DEFAULT_PREFERENCES.colorSchemeId, DEFAULT_PREFERENCES.desktopColor);
     soundEngine.configure({
       enabled: DEFAULT_PREFERENCES.soundEnabled,
@@ -752,7 +784,9 @@ export const useOSStore = create<OSStore>((set, get) => ({
       nextPrefs.userName = target.name;
       savePreferences(nextPrefs, profileId);
     }
+
     const nextIcons = loadDesktopIcons(profileId);
+    applyWindowsEdition(nextPrefs.windowsEdition);
     applyColorScheme(nextPrefs.colorSchemeId, nextPrefs.desktopColor);
     soundEngine.configure({
       enabled: nextPrefs.soundEnabled,

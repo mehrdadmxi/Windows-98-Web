@@ -5,6 +5,7 @@ import { getWallpaperStyle } from '../../utils/wallpapers';
 import { vfs } from '../../filesystem/vfs';
 import { DesktopIcon } from './DesktopIcon';
 import { soundEngine } from '../../utils/sounds';
+import { getTaskbarHeight } from '../../utils/windowsEditions';
 
 interface Marquee {
   startX: number;
@@ -50,11 +51,12 @@ export const Desktop: React.FC<{ children?: React.ReactNode }> = ({ children }) 
     preferences.desktopColor
   );
 
+  const tbHeight = getTaskbarHeight(preferences.windowsEdition);
   const taskbarOffsetStyle: React.CSSProperties = preferences.taskbarAutoHide
     ? { top: 0, bottom: 0 }
     : preferences.taskbarPosition === 'top'
-      ? { top: 28, bottom: 0 }
-      : { top: 0, bottom: 28 };
+      ? { top: tbHeight, bottom: 0 }
+      : { top: 0, bottom: tbHeight };
 
   // Keyboard navigation on desktop icons when no window or input is focused
   useEffect(() => {

@@ -16,6 +16,27 @@ export const WALLPAPERS: WallpaperOption[] = [
     defaultColor: '#008080',
   },
   {
+    id: 'win7-harmony',
+    name: 'Windows 7 Harmony (Aero)',
+    type: 'image',
+    src: '/src/assets/images/wallpaper_win7_1797699079612.jpg',
+    defaultColor: '#1e69b5',
+  },
+  {
+    id: 'win10-hero',
+    name: 'Windows 10 Hero Light',
+    type: 'image',
+    src: '/src/assets/images/wallpaper_win10_1797699079505.jpg',
+    defaultColor: '#002a52',
+  },
+  {
+    id: 'win11-bloom',
+    name: 'Windows 11 Bloom',
+    type: 'image',
+    src: '/src/assets/images/wallpaper_win11_1797699081061.jpg',
+    defaultColor: '#dceafa',
+  },
+  {
     id: 'bliss',
     name: 'Meadow Bliss',
     type: 'image',

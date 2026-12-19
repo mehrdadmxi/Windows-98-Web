@@ -3,6 +3,9 @@ import { IconName, IconPackId } from '../../types/os';
 import { useOSStore } from '../../state/useOSStore';
 import { getCustomIcon } from '../../utils/iconPackManager';
 import { renderWin2000Icon } from './Win2000Icons';
+import { renderWin7Icon } from './Win7Icons';
+import { renderWin10Icon } from './Win10Icons';
+import { renderWin11Icon } from './Win11Icons';
 
 interface Win98IconProps {
   name: IconName;
@@ -42,6 +45,21 @@ export const Win98Icon: React.FC<Win98IconProps> = ({ name, size = 32, className
         />
       );
     }
+  }
+
+  if (activePack === 'win7') {
+    const ic = renderWin7Icon(name, props) ?? renderWin2000Icon(name, props);
+    if (ic) return ic;
+  }
+
+  if (activePack === 'win10') {
+    const ic = renderWin10Icon(name, props) ?? renderWin2000Icon(name, props);
+    if (ic) return ic;
+  }
+
+  if (activePack === 'win11') {
+    const ic = renderWin11Icon(name, props) ?? renderWin2000Icon(name, props);
+    if (ic) return ic;
   }
 
   if (activePack === 'win2000') {

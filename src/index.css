@@ -522,3 +522,636 @@ input[type="range"].win98-slider::-webkit-slider-thumb {
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
+
+/* =========================================================================
+   WINDOWS 7 AERO GLASS EDITION ([data-os-edition="win7"])
+   ========================================================================= */
+[data-os-edition="win7"],
+[data-os-edition="win7"] body {
+  --win-font: "Segoe UI", "Tahoma", "Arial", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-os-edition="win7"] .win98-window {
+  background: linear-gradient(
+    180deg,
+    rgba(195, 224, 250, 0.72) 0%,
+    rgba(165, 206, 240, 0.68) 32px,
+    rgba(182, 214, 242, 0.76) 100%
+  );
+  backdrop-filter: blur(14px) saturate(145%);
+  -webkit-backdrop-filter: blur(14px) saturate(145%);
+  border-radius: 7px;
+  padding: 5px;
+  border: 1px solid rgba(25, 58, 92, 0.62);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.72),
+    0 12px 32px rgba(0, 18, 42, 0.42),
+    0 2px 6px rgba(0, 0, 0, 0.2);
+}
+
+[data-os-edition="win7"] .win98-window > div:nth-child(2) {
+  border: 1px solid rgba(45, 72, 102, 0.55);
+  border-radius: 2px;
+  background-color: var(--win-face);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+[data-os-edition="win7"] .win98-titlebar-active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.45) 0%,
+    rgba(205, 232, 255, 0.22) 48%,
+    rgba(105, 168, 225, 0.2) 52%,
+    rgba(165, 210, 248, 0.25) 100%
+  );
+  color: #0b1f33;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.95), 0 0 4px rgba(255, 255, 255, 0.9);
+  border-radius: 4px 4px 0 0;
+}
+
+[data-os-edition="win7"] .win98-titlebar-inactive {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.35) 0%,
+    rgba(218, 230, 242, 0.25) 100%
+  );
+  color: #3f5368;
+  text-shadow: 0 0 6px rgba(255, 255, 255, 0.8);
+  border-radius: 4px 4px 0 0;
+}
+
+[data-os-edition="win7"] .win98-taskbar {
+  background: linear-gradient(
+    180deg,
+    rgba(92, 138, 178, 0.56) 0%,
+    rgba(22, 48, 76, 0.72) 14%,
+    rgba(12, 30, 50, 0.82) 100%
+  );
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 -2px 10px rgba(0, 0, 0, 0.25);
+  color: #ffffff;
+}
+
+[data-os-edition="win7"] .win98-btn {
+  background: linear-gradient(180deg, #f2f2f2 0%, #ebebeb 50%, #dddddd 51%, #cfcfcf 100%);
+  border: 1px solid #707070;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.7);
+  transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+
+[data-os-edition="win7"] .win98-btn:hover:not(:disabled) {
+  background: linear-gradient(180deg, #eaf6fd 0%, #d9f0fc 50%, #bee6fd 51%, #a7d9f5 100%);
+  border-color: #3c7fb1;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.85);
+}
+
+[data-os-edition="win7"] .win98-btn:active:not(:disabled),
+[data-os-edition="win7"] .win98-btn-pressed {
+  background: linear-gradient(180deg, #e5f4fc 0%, #c4e5f6 50%, #98d1ef 51%, #68b3db 100%);
+  border-color: #2c628b;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+
+[data-os-edition="win7"] .win98-raised,
+[data-os-edition="win7"] .win98-panel {
+  background-color: var(--win-face);
+  border: 1px solid #b4c2d1;
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+[data-os-edition="win7"] .win98-sunken,
+[data-os-edition="win7"] .win98-sunken-thin {
+  border: 1px solid #abadb3;
+  border-radius: 2px;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+[data-os-edition="win7"] .win98-tab {
+  background: linear-gradient(180deg, #f0f4f8 0%, #dfe7f0 100%);
+  border: 1px solid #9ab0c7;
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  box-shadow: none;
+  top: 1px;
+}
+
+[data-os-edition="win7"] .win98-tab-active {
+  background: #f0f4f9;
+  border-color: #6b8cae;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  top: 1px;
+}
+
+[data-os-edition="win7"] .win98-menu {
+  background: rgba(244, 248, 252, 0.96);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(55, 88, 122, 0.65);
+  border-radius: 4px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.8);
+}
+
+[data-os-edition="win7"] .win98-menu-item:hover:not(:disabled),
+[data-os-edition="win7"] .win98-menu-item-active {
+  background: linear-gradient(180deg, #e5f3fb 0%, #c6e6fa 100%);
+  color: #0b243d;
+  box-shadow: inset 0 0 0 1px #7ab7e0;
+  border-radius: 3px;
+}
+
+[data-os-edition="win7"] .win98-checkbox,
+[data-os-edition="win7"] .win98-radio {
+  border: 1px solid #707070;
+  box-shadow: inset 0 1px 1px rgba(0, 0, 0, 0.12);
+}
+[data-os-edition="win7"] .win98-checkbox {
+  border-radius: 2px;
+}
+[data-os-edition="win7"] .win98-checkbox:checked::before {
+  background: #1c65a6;
+}
+[data-os-edition="win7"] .win98-radio:checked::before {
+  background: #1c65a6;
+}
+
+[data-os-edition="win7"] ::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+[data-os-edition="win7"] ::-webkit-scrollbar-track {
+  background: #eaf0f7;
+  background-image: none;
+}
+[data-os-edition="win7"] ::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #d8e5f3 0%, #b4cae0 100%);
+  border: 1px solid #8aa4bf;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+}
+[data-os-edition="win7"] ::-webkit-scrollbar-button {
+  background-color: #e4ecf5;
+  border: 1px solid #a0b4c8;
+  border-radius: 2px;
+  box-shadow: none;
+}
+
+/* Windows 7 Aero Start Orb */
+.win7-start-orb {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px !important;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.85) 0%, rgba(165, 224, 255, 0.55) 28%, transparent 56%),
+    radial-gradient(circle at 50% 78%, rgba(86, 208, 255, 0.72) 0%, rgba(16, 118, 178, 0.25) 45%, transparent 68%),
+    radial-gradient(circle at 50% 50%, #1a7dc2 0%, #0d4b7c 68%, #072c4a 100%);
+  border: 1px solid rgba(10, 32, 56, 0.85);
+  box-shadow:
+    inset 0 1px 2px rgba(255, 255, 255, 0.85),
+    0 2px 8px rgba(0, 0, 0, 0.45),
+    0 0 12px rgba(64, 184, 255, 0.35);
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease;
+}
+.win7-start-orb:hover {
+  filter: brightness(1.12);
+  box-shadow:
+    inset 0 1px 3px rgba(255, 255, 255, 0.95),
+    0 2px 10px rgba(0, 0, 0, 0.45),
+    0 0 18px rgba(96, 208, 255, 0.72);
+}
+.win7-start-orb:active {
+  transform: scale(0.96);
+}
+
+.win7-task-btn {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.06) 50%, rgba(0, 0, 0, 0.14) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 3px;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.75);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: background 140ms ease, box-shadow 140ms ease;
+}
+.win7-task-btn:hover {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(168, 224, 255, 0.22) 50%, rgba(64, 152, 224, 0.28) 100%);
+  border-color: rgba(255, 255, 255, 0.52);
+}
+.win7-task-btn-active {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48) 0%, rgba(196, 234, 255, 0.34) 48%, rgba(88, 174, 240, 0.38) 52%, rgba(210, 240, 255, 0.45) 100%);
+  border-color: rgba(255, 255, 255, 0.75);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 0 10px rgba(120, 206, 255, 0.42);
+}
+
+/* =========================================================================
+   WINDOWS 10 FLUENT EDITION ([data-os-edition="win10"])
+   ========================================================================= */
+[data-os-edition="win10"],
+[data-os-edition="win10"] body {
+  --win-font: "Segoe UI", "Tahoma", "Arial", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-os-edition="win10"] .win98-window {
+  background-color: #ffffff;
+  border: 1px solid #0078d4;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32), 0 2px 6px rgba(0, 0, 0, 0.14);
+}
+
+[data-os-edition="win10"] .win98-titlebar-active {
+  background: #ffffff;
+  color: #111111;
+  border-bottom: 1px solid #ececec;
+}
+
+[data-os-edition="win10"] .win98-titlebar-inactive {
+  background: #f5f5f5;
+  color: #767676;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+[data-os-edition="win10"] .win98-taskbar {
+  background: rgba(16, 20, 26, 0.9);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  color: #ffffff;
+}
+
+[data-os-edition="win10"] .win98-btn {
+  background: #e1e1e1;
+  border: 1px solid #adadad;
+  border-radius: 0;
+  box-shadow: none;
+  transition: background 110ms ease, border-color 110ms ease;
+}
+
+[data-os-edition="win10"] .win98-btn:hover:not(:disabled) {
+  background: #e5f1fb;
+  border-color: #0078d4;
+}
+
+[data-os-edition="win10"] .win98-btn:active:not(:disabled),
+[data-os-edition="win10"] .win98-btn-pressed {
+  background: #cce4f7;
+  border-color: #005499;
+}
+
+[data-os-edition="win10"] .win98-btn-default {
+  background: #0078d4;
+  color: #ffffff;
+  border: 1px solid #005a9e;
+  box-shadow: none;
+}
+[data-os-edition="win10"] .win98-btn-default:hover:not(:disabled) {
+  background: #106ebe;
+  color: #ffffff;
+}
+
+[data-os-edition="win10"] .win98-raised,
+[data-os-edition="win10"] .win98-panel {
+  background-color: var(--win-face);
+  border: 1px solid #dcdcdc;
+  box-shadow: none;
+}
+
+[data-os-edition="win10"] .win98-sunken,
+[data-os-edition="win10"] .win98-sunken-thin {
+  border: 1px solid #bdbdbd;
+  box-shadow: none;
+}
+
+[data-os-edition="win10"] .win98-tab {
+  background: #f3f3f3;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  top: 0;
+}
+
+[data-os-edition="win10"] .win98-tab-active {
+  background: #ffffff;
+  border-bottom: 2px solid #0078d4;
+  color: #0078d4;
+  margin-bottom: 0;
+  padding-bottom: 3px;
+}
+
+[data-os-edition="win10"] .win98-menu {
+  background: #f2f2f2;
+  border: 1px solid #cccccc;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+[data-os-edition="win10"] .win98-menu-item:hover:not(:disabled),
+[data-os-edition="win10"] .win98-menu-item-active {
+  background: #d6e8f7;
+  color: #000000;
+}
+
+[data-os-edition="win10"] .win98-checkbox,
+[data-os-edition="win10"] .win98-radio {
+  border: 1px solid #555555;
+  box-shadow: none;
+}
+[data-os-edition="win10"] .win98-checkbox:checked {
+  background: #0078d4;
+  border-color: #0078d4;
+}
+[data-os-edition="win10"] .win98-checkbox:checked::before {
+  background: #ffffff;
+}
+[data-os-edition="win10"] .win98-radio:checked {
+  border-color: #0078d4;
+}
+[data-os-edition="win10"] .win98-radio:checked::before {
+  background: #0078d4;
+}
+
+[data-os-edition="win10"] ::-webkit-scrollbar {
+  width: 12px;
+  height: 12px;
+}
+[data-os-edition="win10"] ::-webkit-scrollbar-track {
+  background: #f0f0f0;
+  background-image: none;
+}
+[data-os-edition="win10"] ::-webkit-scrollbar-thumb {
+  background: #cdcdcd;
+  border: 2px solid #f0f0f0;
+  box-shadow: none;
+}
+[data-os-edition="win10"] ::-webkit-scrollbar-thumb:hover {
+  background: #a6a6a6;
+}
+[data-os-edition="win10"] ::-webkit-scrollbar-button {
+  display: none;
+}
+
+.win10-task-btn {
+  background: transparent;
+  border: none;
+  color: #f3f4f6;
+  position: relative;
+  transition: background 120ms ease;
+}
+.win10-task-btn::after {
+  content: "";
+  position: absolute;
+  left: 6px;
+  right: 6px;
+  bottom: 0;
+  height: 2px;
+  background: #60cdff;
+  opacity: 0.7;
+  transition: left 140ms ease, right 140ms ease, opacity 140ms ease;
+}
+.win10-task-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.win10-task-btn-active {
+  background: rgba(255, 255, 255, 0.18);
+}
+.win10-task-btn-active::after {
+  left: 0;
+  right: 0;
+  height: 3px;
+  opacity: 1;
+}
+
+/* =========================================================================
+   WINDOWS 11 MICA ROUNDED EDITION ([data-os-edition="win11"])
+   ========================================================================= */
+[data-os-edition="win11"],
+[data-os-edition="win11"] body {
+  --win-font: "Segoe UI Variable Text", "Segoe UI", "Tahoma", "Arial", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+[data-os-edition="win11"] .win98-window {
+  background-color: #f9f9f9;
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-radius: 8px;
+  padding: 0;
+  overflow: hidden;
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.2),
+    0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+[data-os-edition="win11"] .win98-titlebar-active {
+  background: linear-gradient(180deg, #eff4fb 0%, #edf2f8 100%);
+  color: #1a1a1a;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+[data-os-edition="win11"] .win98-titlebar-inactive {
+  background: #f5f5f5;
+  color: #707070;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+[data-os-edition="win11"] .win98-taskbar {
+  background: rgba(243, 243, 243, 0.82);
+  backdrop-filter: blur(24px) saturate(165%);
+  -webkit-backdrop-filter: blur(24px) saturate(165%);
+  border-top: 1px solid rgba(0, 0, 0, 0.09);
+  box-shadow: 0 -2px 16px rgba(0, 0, 0, 0.06);
+  color: #1a1a1a;
+}
+
+[data-os-edition="win11"] .win98-btn {
+  background: #fdfdfd;
+  color: #1a1a1a;
+  border: 1px solid rgba(0, 0, 0, 0.12);
+  border-bottom-color: rgba(0, 0, 0, 0.22);
+  border-radius: 4px;
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+
+[data-os-edition="win11"] .win98-btn:hover:not(:disabled) {
+  background: #f4f4f4;
+  border-color: rgba(0, 0, 0, 0.16);
+}
+
+[data-os-edition="win11"] .win98-btn:active:not(:disabled),
+[data-os-edition="win11"] .win98-btn-pressed {
+  background: #eaeaea;
+  color: #555555;
+}
+
+[data-os-edition="win11"] .win98-btn-default {
+  background: #0067c0;
+  color: #ffffff;
+  border: 1px solid #005fb8;
+  box-shadow: none;
+}
+[data-os-edition="win11"] .win98-btn-default:hover:not(:disabled) {
+  background: #1975c5;
+  color: #ffffff;
+}
+
+[data-os-edition="win11"] .win98-raised,
+[data-os-edition="win11"] .win98-panel {
+  background-color: var(--win-face);
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 6px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+[data-os-edition="win11"] .win98-sunken,
+[data-os-edition="win11"] .win98-sunken-thin {
+  border: 1px solid rgba(0, 0, 0, 0.14);
+  border-bottom-color: rgba(0, 0, 0, 0.28);
+  border-radius: 4px;
+  box-shadow: none;
+}
+
+[data-os-edition="win11"] .win98-tab {
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 4px 4px 0 0;
+  box-shadow: none;
+  top: 0;
+}
+
+[data-os-edition="win11"] .win98-tab:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+[data-os-edition="win11"] .win98-tab-active {
+  background: #ffffff;
+  color: #0067c0;
+  border-bottom: 2px solid #0067c0;
+  margin-bottom: 0;
+  padding-bottom: 3px;
+}
+
+[data-os-edition="win11"] .win98-menu {
+  background: rgba(249, 249, 249, 0.94);
+  backdrop-filter: blur(28px) saturate(150%);
+  -webkit-backdrop-filter: blur(28px) saturate(150%);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  padding: 4px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+}
+
+[data-os-edition="win11"] .win98-menu-item {
+  border-radius: 4px;
+}
+[data-os-edition="win11"] .win98-menu-item:hover:not(:disabled),
+[data-os-edition="win11"] .win98-menu-item-active {
+  background: rgba(0, 0, 0, 0.06);
+  color: #1a1a1a;
+}
+
+[data-os-edition="win11"] .win98-checkbox,
+[data-os-edition="win11"] .win98-radio {
+  border: 1px solid rgba(0, 0, 0, 0.45);
+  box-shadow: none;
+}
+[data-os-edition="win11"] .win98-checkbox {
+  border-radius: 4px;
+}
+[data-os-edition="win11"] .win98-checkbox:checked {
+  background: #0067c0;
+  border-color: #0067c0;
+}
+[data-os-edition="win11"] .win98-checkbox:checked::before {
+  background: #ffffff;
+}
+[data-os-edition="win11"] .win98-radio:checked {
+  background: #0067c0;
+  border-color: #0067c0;
+}
+[data-os-edition="win11"] .win98-radio:checked::before {
+  background: #ffffff;
+}
+
+[data-os-edition="win11"] ::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+[data-os-edition="win11"] ::-webkit-scrollbar-track {
+  background: transparent;
+  background-image: none;
+}
+[data-os-edition="win11"] ::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.24);
+  border-radius: 9999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+  box-shadow: none;
+}
+[data-os-edition="win11"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(0, 0, 0, 0.4);
+  background-clip: content-box;
+}
+[data-os-edition="win11"] ::-webkit-scrollbar-button {
+  display: none;
+}
+
+.win11-task-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #1a1a1a;
+  position: relative;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.win11-task-btn::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: 2px;
+  width: 6px;
+  height: 3px;
+  border-radius: 9999px;
+  background: #8a8a8a;
+  transition: width 160ms ease, background 160ms ease;
+}
+.win11-task-btn:hover {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(0, 0, 0, 0.06);
+}
+.win11-task-btn-active {
+  background: rgba(255, 255, 255, 0.85);
+  border-color: rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.win11-task-btn-active::after {
+  width: 16px;
+  background: #0067c0;
+}
+
+/* Remove classic border-radius:0 override inside modern edition UI */
+[data-os-edition="win7"] .win-keep-radius,
+[data-os-edition="win10"] .win-keep-radius,
+[data-os-edition="win11"] .win-keep-radius {
+  border-radius: inherit;
+}
+[data-os-edition="win11"] .rounded-win11 {
+  border-radius: 8px !important;
+}
+[data-os-edition="win11"] .rounded-win11-sm {
+  border-radius: 5px !important;
+}
+[data-os-edition="win7"] .rounded-win7 {
+  border-radius: 6px !important;
+}
+[data-os-edition="win7"] .rounded-win7-sm {
+  border-radius: 3px !important;
+}
+

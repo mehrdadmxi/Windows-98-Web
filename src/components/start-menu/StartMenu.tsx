@@ -211,6 +211,7 @@ export const StartMenu: React.FC = () => {
       icon: 'settings',
       submenu: [
         { id: 'cp', label: 'Control Panel', icon: 'control-panel', appId: 'control-panel' },
+        { id: 'edition', label: 'Windows Edition & Themes...', icon: 'display', appId: 'control-panel', params: { controlPanelPage: 'edition' } },
         { id: 'users', label: 'User Profiles...', icon: 'users', appId: 'control-panel', params: { controlPanelPage: 'users' } },
         { id: 'admin-console', label: 'Admin Console...', icon: 'system', appId: 'admin-console' },
         { id: 'printers', label: 'Printers', icon: 'printer', appId: 'control-panel', params: { controlPanelPage: 'printers' } },
@@ -253,6 +254,9 @@ export const StartMenu: React.FC = () => {
   // Ensure React knows vfsVersion influences recentDocs
   void vfsVersion;
 
+  const edition = useOSStore((s) => s.preferences.windowsEdition);
+  const userName = useOSStore((s) => s.preferences.userName) || 'User';
+
   const handleLaunch = (entry: MenuEntry) => {
     setStartMenuOpen(false);
     if (entry.onClick) {
@@ -261,6 +265,399 @@ export const StartMenu: React.FC = () => {
       openApp(entry.appId, entry.params);
     }
   };
+
+  // Windows 11 Centered Floating Mica Start Menu
+  if (edition === 'win11') {
+    const pinnedApps: Array<{ label: string; icon: IconName; appId: AppId; params?: Record<string, unknown> }> = [
+      { label: 'Explorer', icon: 'explorer', appId: 'explorer', params: { path: 'C:\\' } },
+      { label: 'Edge / IE', icon: 'ie', appId: 'ie' },
+      { label: 'Settings', icon: 'control-panel', appId: 'control-panel', params: { controlPanelPage: 'edition' } },
+      { label: 'Mail', icon: 'outlook', appId: 'outlook' },
+      { label: 'Notepad', icon: 'notepad', appId: 'notepad' },
+      { label: 'Paint', icon: 'paint', appId: 'paint' },
+      { label: 'Calculator', icon: 'calculator', appId: 'calculator' },
+      { label: 'Terminal', icon: 'cmd', appId: 'cmd' },
+      { label: 'Media', icon: 'media-player', appId: 'media-player' },
+      { label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
+      { label: 'Solitaire', icon: 'solitaire', appId: 'solitaire' },
+      { label: 'Mines', icon: 'minesweeper', appId: 'minesweeper' },
+    ];
+
+    return (
+      <div
+        className="fixed left-1/2 -translate-x-1/2 z-[9800] w-[min(94vw,490px)] flex flex-col overflow-hidden text-[#1a1a1a]"
+        style={{
+          ...(taskbarPosition === 'top' ? { top: 56 } : { bottom: 56 }),
+          background: 'rgba(243, 246, 252, 0.9)',
+          backdropFilter: 'blur(32px) saturate(160%)',
+          WebkitBackdropFilter: 'blur(32px) saturate(160%)',
+          border: '1px solid rgba(0, 0, 0, 0.12)',
+          borderRadius: '10px',
+          boxShadow: '0 20px 56px rgba(0, 0, 0, 0.24)',
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        <div className="p-5 pb-3 space-y-4">
+          <div className="flex items-center justify-between">
+            <span className="text-[12px] font-semibold">Pinned</span>
+            <button
+              type="button"
+              onClick={() => {
+                setStartMenuOpen(false);
+                openApp('control-panel', { controlPanelPage: 'edition' });
+              }}
+              className="text-[11px] px-2.5 py-1 rounded-[4px] bg-white/80 hover:bg-white border border-black/10 text-[#1a1a1a]"
+            >
+              Windows Editions ›
+            </button>
+          </div>
+          <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+            {pinnedApps.map((app) => (
+              <button
+                key={app.label}
+                type="button"
+                onClick={() => {
+                  setStartMenuOpen(false);
+                  openApp(app.appId, app.params);
+                }}
+                className="flex flex-col items-center gap-1.5 py-2 px-1 rounded-[6px] hover:bg-white/75 transition-colors cursor-default"
+              >
+                <Win98Icon name={app.icon} size={28} />
+                <span className="text-[10.5px] leading-tight text-center truncate w-full">{app.label}</span>
+              </button>
+            ))}
+          </div>
+
+          <div className="pt-1">
+            <div className="text-[12px] font-semibold mb-2">Recommended</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(recentDocs.length > 0 ? recentDocs.slice(0, 4) : []).map((doc) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => handleLaunch(doc)}
+                  className="flex items-center gap-2 p-1.5 rounded-[5px] hover:bg-white/70 text-left"
+                >
+                  <Win98Icon name={doc.icon} size={20} />
+                  <span className="text-[11px] truncate">{doc.label}</span>
+                </button>
+              ))}
+              {recentDocs.length === 0 && (
+                <div className="text-[11px] text-[#64748b] col-span-2">No recent documents yet.</div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div
+          className="px-5 py-2.5 flex items-center justify-between border-t border-black/10"
+          style={{ background: 'rgba(229, 235, 245, 0.65)' }}
+        >
+          <button
+            type="button"
+            onClick={() => {
+              setStartMenuOpen(false);
+              openApp('control-panel', { controlPanelPage: 'users' });
+            }}
+            className="flex items-center gap-2 px-2 py-1 rounded-[5px] hover:bg-white/70 text-[11.5px]"
+          >
+            <Win98Icon name="users" size={20} />
+            <span className="font-medium">{userName}</span>
+          </button>
+
+          <div className="flex items-center gap-2 text-[10px]">
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                setStartMenuOpen(false);
+                navigateToPath('/privacy', e);
+              }}
+              className="text-[#0067c0] hover:underline"
+            >
+              Privacy
+            </a>
+            <span className="text-black/25">|</span>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                setStartMenuOpen(false);
+                navigateToPath('/terms', e);
+              }}
+              className="text-[#0067c0] hover:underline"
+            >
+              Terms
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setStartMenuOpen(false);
+                openDialog({ type: 'shutdown', title: 'Shut Down Windows', icon: 'shutdown' });
+              }}
+              title="Shut Down"
+              className="ml-2 px-2.5 py-1 rounded-[4px] bg-white/75 hover:bg-white border border-black/10 text-[11px]"
+            >
+              Power
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Windows 10 Dark Fluent Start Menu
+  if (edition === 'win10') {
+    const tiles: Array<{ label: string; icon: IconName; bg: string; appId: AppId; params?: Record<string, unknown> }> = [
+      { label: 'Explorer', icon: 'explorer', bg: '#0078d4', appId: 'explorer', params: { path: 'C:\\' } },
+      { label: 'Settings', icon: 'control-panel', bg: '#107c10', appId: 'control-panel', params: { controlPanelPage: 'edition' } },
+      { label: 'Edge / IE', icon: 'ie', bg: '#005a9e', appId: 'ie' },
+      { label: 'Mail', icon: 'outlook', bg: '#038387', appId: 'outlook' },
+      { label: 'PixelBot AI', icon: 'ai-robot', bg: '#5c2d91', appId: 'ai-assistant' },
+      { label: 'Paint', icon: 'paint', bg: '#d83b01', appId: 'paint' },
+    ];
+    return (
+      <div
+        className="fixed left-0 z-[9800] flex text-white overflow-hidden"
+        style={{
+          ...(taskbarPosition === 'top' ? { top: 40 } : { bottom: 40 }),
+          width: 'min(95vw, 460px)',
+          background: 'rgba(30, 32, 36, 0.94)',
+          backdropFilter: 'blur(20px)',
+          WebkitBackdropFilter: 'blur(20px)',
+          border: '1px solid rgba(255, 255, 255, 0.14)',
+          boxShadow: '0 10px 36px rgba(0, 0, 0, 0.5)',
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        {/* Left Power Rail */}
+        <div className="w-[44px] flex flex-col items-center justify-end py-2 gap-1.5 bg-black/25 shrink-0">
+          <button
+            type="button"
+            title={userName}
+            onClick={() => {
+              setStartMenuOpen(false);
+              openApp('control-panel', { controlPanelPage: 'users' });
+            }}
+            className="w-[34px] h-[34px] flex items-center justify-center hover:bg-white/15"
+          >
+            <Win98Icon name="users" size={18} />
+          </button>
+          <button
+            type="button"
+            title="Settings & Editions"
+            onClick={() => {
+              setStartMenuOpen(false);
+              openApp('control-panel', { controlPanelPage: 'edition' });
+            }}
+            className="w-[34px] h-[34px] flex items-center justify-center hover:bg-white/15"
+          >
+            <Win98Icon name="control-panel" size={18} />
+          </button>
+          <button
+            type="button"
+            title="Shut Down"
+            onClick={() => {
+              setStartMenuOpen(false);
+              openDialog({ type: 'shutdown', title: 'Shut Down Windows', icon: 'shutdown' });
+            }}
+            className="w-[34px] h-[34px] flex items-center justify-center hover:bg-[#e81123] text-[13px]"
+          >
+            ⏻
+          </button>
+        </div>
+
+        {/* App List */}
+        <div className="w-[180px] py-2 px-1 flex flex-col gap-0.5 border-r border-white/10 shrink-0 max-h-[340px] overflow-auto">
+          {[
+            { label: 'My Computer', icon: 'my-computer' as IconName, appId: 'my-computer' as AppId },
+            { label: 'Control Panel', icon: 'control-panel' as IconName, appId: 'control-panel' as AppId },
+            { label: 'Windows Editions', icon: 'display' as IconName, appId: 'control-panel' as AppId, params: { controlPanelPage: 'edition' } },
+            { label: 'Notepad', icon: 'notepad' as IconName, appId: 'notepad' as AppId },
+            { label: 'WordPad', icon: 'wordpad' as IconName, appId: 'wordpad' as AppId },
+            { label: 'Calculator', icon: 'calculator' as IconName, appId: 'calculator' as AppId },
+            { label: 'Command Prompt', icon: 'cmd' as IconName, appId: 'cmd' as AppId },
+            { label: 'Media Player', icon: 'media-player' as IconName, appId: 'media-player' as AppId },
+            { label: 'Minesweeper', icon: 'minesweeper' as IconName, appId: 'minesweeper' as AppId },
+            { label: 'Solitaire', icon: 'solitaire' as IconName, appId: 'solitaire' as AppId },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => {
+                setStartMenuOpen(false);
+                openApp(item.appId, item.params);
+              }}
+              className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-white/12 text-left text-[11.5px] whitespace-nowrap"
+            >
+              <Win98Icon name={item.icon} size={18} />
+              <span className="truncate">{item.label}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Live-Style Tiles */}
+        <div className="flex-1 p-3 flex flex-col justify-between">
+          <div>
+            <div className="text-[11px] text-white/70 mb-2">Quick Access</div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {tiles.map((t) => (
+                <button
+                  key={t.label}
+                  type="button"
+                  onClick={() => {
+                    setStartMenuOpen(false);
+                    openApp(t.appId, t.params);
+                  }}
+                  style={{ backgroundColor: t.bg }}
+                  className="h-[64px] p-2 flex flex-col items-center justify-center gap-1 hover:brightness-110 transition-all text-white cursor-default"
+                >
+                  <Win98Icon name={t.icon} size={22} />
+                  <span className="text-[10.5px] truncate w-full text-center">{t.label}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="pt-2 border-t border-white/10 flex items-center justify-center gap-2 text-[10px]">
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                setStartMenuOpen(false);
+                navigateToPath('/privacy', e);
+              }}
+              className="text-[#60cdff] hover:underline"
+            >
+              Privacy
+            </a>
+            <span className="text-white/30">|</span>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                setStartMenuOpen(false);
+                navigateToPath('/terms', e);
+              }}
+              className="text-[#60cdff] hover:underline"
+            >
+              Terms
+            </a>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Windows 7 Two-Column Aero Glass Start Menu
+  if (edition === 'win7') {
+    const leftApps: Array<{ label: string; icon: IconName; appId: AppId; params?: Record<string, unknown> }> = [
+      { label: 'Internet Explorer', icon: 'ie', appId: 'ie' },
+      { label: 'Windows Explorer', icon: 'explorer', appId: 'explorer', params: { path: 'C:\\' } },
+      { label: 'Notepad', icon: 'notepad', appId: 'notepad' },
+      { label: 'Paint', icon: 'paint', appId: 'paint' },
+      { label: 'Calculator', icon: 'calculator', appId: 'calculator' },
+      { label: 'Media Player', icon: 'media-player', appId: 'media-player' },
+      { label: 'Command Prompt', icon: 'cmd', appId: 'cmd' },
+      { label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
+    ];
+    return (
+      <div
+        className="fixed left-0 z-[9800] p-1.5 flex text-[#0f172a]"
+        style={{
+          ...(taskbarPosition === 'top' ? { top: 40 } : { bottom: 40 }),
+          width: 'min(95vw, 396px)',
+          background: 'linear-gradient(180deg, rgba(162,202,238,0.88) 0%, rgba(28,68,108,0.88) 100%)',
+          backdropFilter: 'blur(18px)',
+          WebkitBackdropFilter: 'blur(18px)',
+          border: '1px solid rgba(12, 34, 58, 0.78)',
+          borderRadius: '7px',
+          boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.6), 0 10px 32px rgba(0,0,0,0.45)',
+        }}
+        onMouseDown={(e) => e.stopPropagation()}
+      >
+        {/* Left White Column */}
+        <div className="flex-1 bg-white rounded-[4px] border border-[#64748b]/40 p-1.5 flex flex-col justify-between">
+          <div className="space-y-0.5">
+            {leftApps.map((app) => (
+              <button
+                key={app.label}
+                type="button"
+                onClick={() => {
+                  setStartMenuOpen(false);
+                  openApp(app.appId, app.params);
+                }}
+                className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[3px] hover:bg-gradient-to-b hover:from-[#e6f4fd] hover:to-[#cde8fb] hover:outline-1 hover:outline-[#93c5fd] text-left text-[11.5px]"
+              >
+                <Win98Icon name={app.icon} size={22} />
+                <span>{app.label}</span>
+              </button>
+            ))}
+          </div>
+          <div className="pt-2 mt-2 border-t border-[#e2e8f0] flex items-center justify-center gap-2 text-[10px]">
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                setStartMenuOpen(false);
+                navigateToPath('/privacy', e);
+              }}
+              className="text-[#0369a1] hover:underline"
+            >
+              Privacy
+            </a>
+            <span className="text-[#94a3b8]">|</span>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                setStartMenuOpen(false);
+                navigateToPath('/terms', e);
+              }}
+              className="text-[#0369a1] hover:underline"
+            >
+              Terms
+            </a>
+          </div>
+        </div>
+
+        {/* Right Translucent Blue Column */}
+        <div className="w-[148px] pl-2 pr-1 py-1.5 flex flex-col text-white text-[11.5px] shrink-0">
+          <div className="flex items-center gap-2 px-1.5 pb-2 mb-1 border-b border-white/20">
+            <div className="w-[34px] h-[34px] rounded-[4px] bg-white/85 border border-black/30 flex items-center justify-center shadow">
+              <Win98Icon name="users" size={24} />
+            </div>
+            <span className="font-semibold truncate drop-shadow">{userName}</span>
+          </div>
+          {[
+            { label: 'Documents', appId: 'explorer' as AppId, params: { path: 'C:\\My Documents' } },
+            { label: 'Computer', appId: 'my-computer' as AppId },
+            { label: 'Control Panel', appId: 'control-panel' as AppId },
+            { label: 'Editions & Themes', appId: 'control-panel' as AppId, params: { controlPanelPage: 'edition' } },
+            { label: 'User Profiles', appId: 'control-panel' as AppId, params: { controlPanelPage: 'users' } },
+            { label: 'Help & Support', appId: 'help' as AppId },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => {
+                setStartMenuOpen(false);
+                openApp(item.appId, item.params);
+              }}
+              className="w-full text-left px-2 py-1.5 rounded-[3px] hover:bg-white/20 transition-colors drop-shadow-[0_1px_1px_rgba(0,0,0,0.75)]"
+            >
+              {item.label}
+            </button>
+          ))}
+          <div className="mt-auto pt-2 flex gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                setStartMenuOpen(false);
+                openDialog({ type: 'shutdown', title: 'Shut Down Windows', icon: 'shutdown' });
+              }}
+              className="flex-1 px-2 py-1 rounded-[3px] text-[11px] bg-gradient-to-b from-white/30 to-black/25 border border-white/40 hover:brightness-115 shadow-inner"
+            >
+              Shut down
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -275,7 +672,7 @@ export const StartMenu: React.FC = () => {
           className="text-[16px] leading-none tracking-[-0.02em]"
           style={{ fontFamily: 'Arial, Tahoma, sans-serif' }}
         >
-          Windows<span className="font-normal text-[#c0c0c0] ml-[1px]">98</span>
+          Windows<span className="font-normal text-[#c0c0c0] ml-[1px]">{edition === 'win2000' ? '2000' : '98'}</span>
         </span>
       </div>
 
