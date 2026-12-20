@@ -79,6 +79,43 @@ export interface AuthDiagnosticResult {
   isMobileOrCustomTab: boolean;
 }
 
+// Public Google OAuth 2.0 Web Client ID (no secret) registered for the user's production domains.
+const CUSTOM_DOMAIN_OAUTH_CLIENT_ID =
+  '956849178855-8imfsrpqpvlk7lanck23qdm472ieet78.apps.googleusercontent.com';
+
+const CUSTOM_DOMAIN_OAUTH_HOSTS = new Set([
+  'windows-98-web.pages.dev',
+  'www.windowsweb.ir',
+  'windowsweb.ir',
+  'windowsweb.ai.studio',
+]);
+
+function resolveDirectOAuthClientId(): string {
+  const envClientId = (import.meta.env.VITE_GOOGLE_OAUTH_CLIENT_ID || '').trim();
+  if (envClientId) return envClientId;
+
+  const hostname = typeof window !== 'undefined' ? window.location.hostname.toLowerCase() : '';
+  if (CUSTOM_DOMAIN_OAUTH_HOSTS.has(hostname)) {
+    return CUSTOM_DOMAIN_OAUTH_CLIENT_ID;
+  }
+
+  return (firebaseConfig as { oAuthClientId?: string }).oAuthClientId || CUSTOM_DOMAIN_OAUTH_CLIENT_ID;
+}
+
+export function getGoogleOAuthPublicInfo(): {
+  projectId: string;
+  authDomain: string;
+  oAuthClientId: string;
+  origin: string;
+} {
+  return {
+    projectId: firebaseConfig.projectId,
+    authDomain: firebaseConfig.authDomain,
+    oAuthClientId: resolveDirectOAuthClientId(),
+    origin: typeof window !== 'undefined' ? window.location.origin : '',
+  };
+}
+
 export function isLikelyMobileOrEmbeddedBrowser(): boolean {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
@@ -232,7 +269,7 @@ export async function googleSignIn(): Promise<{ user: User; accessToken: string 
  * Access tokens remain strictly in memory only.
  */
 export async function googleDirectSignIn(): Promise<{ user: User | null; accessToken: string }> {
-  const clientId = (firebaseConfig as { oAuthClientId?: string }).oAuthClientId;
+  const clientId = resolveDirectOAuthClientId();
   if (!clientId) {
     throw new Error('Google OAuth client ID is missing from configuration.');
   }

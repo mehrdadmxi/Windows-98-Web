@@ -7,10 +7,12 @@ import { vfs } from '../../filesystem/vfs';
 import {
   clearCachedAccessToken,
   diagnoseGoogleAuthIssue,
+  getGoogleOAuthPublicInfo,
   googleDirectSignIn,
   googleLogout,
   googleSignIn,
   initGoogleAuth,
+  isLikelyMobileOrEmbeddedBrowser,
 } from '../../utils/googleAuth';
 import {
   createDriveFolder,
@@ -321,9 +323,10 @@ export const CloudStorageApp: React.FC<CloudStorageAppProps> = ({ win }) => {
       setIsLoggingIn(false);
 
       const diag = await diagnoseGoogleAuthIssue();
+      const oauthInfo = getGoogleOAuthPublicInfo();
       if (diag.isAuthorizedDomain === false && diag.hostname) {
         setAuthHint(
-          `"${diag.hostname}" is not listed in Firebase Authentication → Settings → Authorized domains (or Google OAuth Authorized JavaScript origins). Add this domain in the Firebase/Google Cloud console, or open Cloud Storage on https://windowsweb.ai.studio.`
+          `"${diag.hostname}" is not listed in Firebase Authentication → Settings → Authorized domains (project "${oauthInfo.projectId}"). Add this domain in Firebase Console, or open Cloud Storage on https://windowsweb.ai.studio.`
         );
         setCanTryDirectSignIn(false);
       } else if (!diag.configReachable) {
@@ -338,7 +341,7 @@ export const CloudStorageApp: React.FC<CloudStorageAppProps> = ({ win }) => {
         setCanTryDirectSignIn(true);
       } else {
         setAuthHint(
-          'If the Firebase sign-in window displayed an error, you can try Direct Google Sign-In below.'
+          `If the Firebase sign-in window displayed an error, try Direct Google Sign-In below (ensure "${oauthInfo.origin}" is added under Authorized JavaScript origins on OAuth client "${oauthInfo.oAuthClientId}" in project "${oauthInfo.projectId}").`
         );
         setCanTryDirectSignIn(true);
       }
@@ -368,18 +371,25 @@ export const CloudStorageApp: React.FC<CloudStorageAppProps> = ({ win }) => {
           ? err.message
           : 'Direct Google Sign-In could not be completed. Please try again.'
       );
-      if (isLikelyBrowserErrorHint(code)) {
+      const isPopupOrOriginError =
+        code === 'gis/popup_closed' ||
+        code === 'gis/popup_failed_to_open' ||
+        code === 'origin_mismatch' ||
+        code === 'access_denied';
+      if (isPopupOrOriginError) {
+        const oauthInfo = getGoogleOAuthPublicInfo();
+        const originHint = `If the popup showed Error 400 (origin_mismatch), add "${oauthInfo.origin}" (without trailing slash) to Authorized JavaScript origins for OAuth Client ID "${oauthInfo.oAuthClientId}" in Google Cloud project "${oauthInfo.projectId}" and click Save (changes can take a few minutes to apply).`;
         setAuthHint(
-          'Open this site directly in standard Chrome (outside an in-app tab) and make sure pop-ups and Google accounts access are enabled.'
+          isLikelyMobileOrEmbeddedBrowser()
+            ? `${originHint} On mobile, also try opening this site directly in standard Chrome with pop-ups enabled.`
+            : originHint
         );
+        setCanTryDirectSignIn(true);
       }
     } finally {
       setIsLoggingIn(false);
     }
   };
-
-  const isLikelyBrowserErrorHint = (code: string) =>
-    code === 'gis/popup_closed' || code === 'gis/popup_failed_to_open' || code === 'access_denied';
 
   const handleSignOut = async () => {
     revokePreviewUrl();
