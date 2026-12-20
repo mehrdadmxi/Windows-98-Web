@@ -18,3 +18,8 @@ migrations_dir = "migrations"
 [[kv_namespaces]]
 binding = "WINDOWS_REGISTRY"
 id = "dc6e0aac55f348c0a845265c7560777e"
+
+# Built-in Cloudflare Workers AI binding (free tier, zero API key required)
+[ai]
+binding = "AI"
+

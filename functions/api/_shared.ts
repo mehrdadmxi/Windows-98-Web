@@ -33,6 +33,10 @@ export interface D1Like {
   exec(query: string): Promise<{ count: number; duration: number }>;
 }
 
+export interface WorkersAiLike {
+  run(model: string, input: Record<string, unknown>): Promise<unknown>;
+}
+
 export interface CfEnv {
   // Existing admin & AI configuration (preserved unchanged)
   ADMIN_USERNAME?: string;
@@ -42,6 +46,9 @@ export interface CfEnv {
   AI_API_KEY?: string;
   AI_BASE_URL?: string;
   AI_MODEL?: string;
+
+  // Built-in Cloudflare Workers AI binding (free tier)
+  AI?: WorkersAiLike;
 
   // Existing Cloudflare KV binding (preserved unchanged)
   WINDOWS_REGISTRY?: KVLike;

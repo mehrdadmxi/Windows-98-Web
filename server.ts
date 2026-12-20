@@ -328,13 +328,17 @@ async function startServer() {
         customModel
     );
     const geminiReady = Boolean(process.env.GEMINI_API_KEY?.trim());
-    const provider = customReady ? 'custom' : geminiReady ? 'gemini' : 'none';
+    const provider = customReady ? 'custom' : geminiReady ? 'gemini' : 'free-public';
     res.json({
       ok: true,
-      configured: customReady || geminiReady,
+      configured: true,
       provider,
-      models: customReady ? [customModel] : Array.from(ALLOWED_MODELS),
-      defaultModel: customReady ? customModel : DEFAULT_MODEL,
+      models: customReady
+        ? [customModel]
+        : geminiReady
+          ? Array.from(ALLOWED_MODELS)
+          : ['pollinations-free'],
+      defaultModel: customReady ? customModel : geminiReady ? DEFAULT_MODEL : 'pollinations-free',
     });
   });
 
@@ -513,11 +517,90 @@ async function startServer() {
       }
 
       if (!useCustom && !geminiApiKey) {
-        res.status(503).json({
-          error:
-            'AI API key is not configured on the server. Set GEMINI_API_KEY, or AI_API_KEY + AI_BASE_URL + AI_MODEL in Settings > Secrets.',
-        });
-        return;
+        const body = req.body as { messages?: unknown };
+        if (!Array.isArray(body?.messages) || body.messages.length === 0) {
+          res.status(400).json({ error: 'Please provide at least one message.' });
+          return;
+        }
+        const validFallbackMessages: ChatTurn[] = [];
+        for (const item of body.messages) {
+          if (!item || typeof item !== 'object') continue;
+          const m = item as { role?: unknown; text?: unknown };
+          if ((m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && m.text.trim()) {
+            validFallbackMessages.push({ role: m.role, text: m.text.trim().slice(0, 4000) });
+          }
+        }
+        if (
+          validFallbackMessages.length === 0 ||
+          validFallbackMessages[validFallbackMessages.length - 1].role !== 'user'
+        ) {
+          res.status(400).json({ error: 'Invalid conversation payload.' });
+          return;
+        }
+        const recentFallback = validFallbackMessages.slice(-14);
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 30000);
+        try {
+          const upstream = await fetch('https://text.pollinations.ai/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              messages: [
+                { role: 'system', content: SYSTEM_INSTRUCTION },
+                ...recentFallback.map((m) => ({ role: m.role, content: m.text })),
+              ],
+            }),
+            signal: controller.signal,
+          });
+          const rawText = (await upstream.text()).trim();
+          if (!upstream.ok) {
+            let msg = rawText || `Free AI service returned HTTP ${upstream.status}.`;
+            try {
+              const parsed = JSON.parse(rawText) as { error?: { message?: string } | string };
+              msg =
+                typeof parsed?.error === 'string'
+                  ? parsed.error
+                  : parsed?.error?.message || msg;
+            } catch {
+              // Keep raw text.
+            }
+            if (upstream.status === 402 || upstream.status === 429 || /FREE_LIMIT|Free limit reached/i.test(rawText)) {
+              res.status(429).json({
+                error: `سرویس هوش مصنوعی رایگان موقتاً محدود شده است. لطفاً کمی بعد دوباره تلاش کنید. (${msg})`,
+              });
+              return;
+            }
+            res.status(upstream.status >= 400 && upstream.status < 600 ? upstream.status : 502).json({
+              error: msg,
+            });
+            return;
+          }
+          if (/Free limit reached:/i.test(rawText)) {
+            res.status(429).json({
+              error: `سرویس هوش مصنوعی رایگان موقتاً محدود شده است. لطفاً کمی بعد دوباره تلاش کنید. (${rawText})`,
+            });
+            return;
+          }
+          let reply = rawText;
+          if (rawText.startsWith('{')) {
+            try {
+              const parsed = JSON.parse(rawText) as {
+                choices?: Array<{ message?: { content?: string | Array<{ type?: string; text?: string }> } }>;
+              };
+              reply = extractOpenAiReply(parsed) || rawText;
+            } catch {
+              // Keep plain text.
+            }
+          }
+          if (!reply) {
+            res.status(502).json({ error: 'The AI model returned an empty response. Please try again.' });
+            return;
+          }
+          res.json({ reply, model: 'pollinations-free', provider: 'free-public' });
+          return;
+        } finally {
+          clearTimeout(timer);
+        }
       }
 
       const body = req.body as { messages?: unknown; model?: unknown };
