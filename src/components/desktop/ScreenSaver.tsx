@@ -100,6 +100,86 @@ export const ScreenSaver: React.FC = () => {
         raf = requestAnimationFrame(draw);
       };
       raf = requestAnimationFrame(draw);
+    } else if (type === 'flowerbox') {
+      // Classic 3D rotating colorful morphing Flower Box cube (inspired by 98.js.org)
+      const baseVerts = [
+        [-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1],
+        [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1],
+      ];
+      const faces = [
+        [0, 1, 2, 3], [4, 5, 6, 7],
+        [0, 1, 5, 4], [2, 3, 7, 6],
+        [1, 2, 6, 5], [0, 3, 7, 4],
+      ];
+      const colors = ['#ff3b30', '#34c759', '#007aff', '#ffcc00', '#af52de', '#00e5ff'];
+      let rx = 0;
+      let ry = 0;
+      let t = 0;
+      let bx = canvas.width * 0.5;
+      let by = canvas.height * 0.5;
+      let vx = 2.1;
+      let vy = 1.7;
+
+      const draw = () => {
+        ctx.fillStyle = '#000';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+        bx += vx;
+        by += vy;
+        const margin = Math.min(canvas.width, canvas.height) * 0.16;
+        if (bx < margin || bx > canvas.width - margin) vx *= -1;
+        if (by < margin || by > canvas.height - margin) vy *= -1;
+
+        rx += 0.022;
+        ry += 0.031;
+        t += 0.04;
+        const pulse = 1 + Math.sin(t) * 0.35;
+        const scale = Math.min(canvas.width, canvas.height) * 0.12;
+
+        const transformed = baseVerts.map(([vx0, vy0, vz0]) => {
+          const factor = (vx0 * vx0 + vy0 * vy0 + vz0 * vz0 > 0) ? pulse : 1;
+          let x = vx0 * factor;
+          let y = vy0 * factor;
+          let z = vz0 * factor;
+          // Rotate X
+          const y1 = y * Math.cos(rx) - z * Math.sin(rx);
+          const z1 = y * Math.sin(rx) + z * Math.cos(rx);
+          y = y1;
+          z = z1;
+          // Rotate Y
+          const x2 = x * Math.cos(ry) + z * Math.sin(ry);
+          const z2 = -x * Math.sin(ry) + z * Math.cos(ry);
+          x = x2;
+          z = z2;
+          const persp = 4.2 / (4.2 + z);
+          return { x: bx + x * scale * persp, y: by + y * scale * persp, z };
+        });
+
+        const sortedFaces = faces
+          .map((idxList, fi) => ({
+            pts: idxList.map((i) => transformed[i]),
+            depth: idxList.reduce((acc, i) => acc + transformed[i].z, 0) / 4,
+            color: colors[fi],
+          }))
+          .sort((a, b) => b.depth - a.depth);
+
+        sortedFaces.forEach((f) => {
+          ctx.beginPath();
+          ctx.moveTo(f.pts[0].x, f.pts[0].y);
+          f.pts.slice(1).forEach((p) => ctx.lineTo(p.x, p.y));
+          ctx.closePath();
+          ctx.fillStyle = f.color;
+          ctx.globalAlpha = 0.88;
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+
+        raf = requestAnimationFrame(draw);
+      };
+      raf = requestAnimationFrame(draw);
     } else {
       // Colorful 2D pipes grid
       ctx.fillStyle = '#000';

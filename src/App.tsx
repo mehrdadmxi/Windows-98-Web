@@ -12,6 +12,7 @@ import { BootSequence } from './components/desktop/BootSequence';
 import { WelcomeScreen } from './components/desktop/WelcomeScreen';
 import { ShutdownScreen } from './components/desktop/ShutdownScreen';
 import { ScreenSaver } from './components/desktop/ScreenSaver';
+import { DesktopSheep } from './components/desktop/DesktopSheep';
 import { SystemDialogs } from './components/dialogs/SystemDialogs';
 import { LegalPage } from './components/legal/LegalPage';
 import { normalizeRoutePath } from './config/legal';
@@ -144,6 +145,7 @@ export default function App() {
       <SystemDialogs />
       <WelcomeScreen />
       <ShutdownScreen />
+      <DesktopSheep />
       <ScreenSaver />
       {crtEffect && <div className="win98-crt-overlay" aria-hidden="true" />}
     </div>

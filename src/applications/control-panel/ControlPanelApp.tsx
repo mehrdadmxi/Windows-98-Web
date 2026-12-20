@@ -492,6 +492,7 @@ export const ControlPanelApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
                     <option value="mystify">Mystify Your Mind</option>
                     <option value="marquee">Scrolling Marquee</option>
                     <option value="pipes">Colorful Pipes</option>
+                    <option value="flowerbox">3D Flower Box</option>
                   </select>
                 </div>
                 {prefs.screenSaver === 'marquee' && (

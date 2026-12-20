@@ -24,6 +24,15 @@ export type AppId =
   | 'ai-assistant'
   | 'cloud-storage'
   | 'admin-console'
+  | 'web-app'
+  | 'winamp'
+  | 'games-folder'
+  | 'spider-solitaire'
+  | 'snake'
+  | 'tetris'
+  | 'sticky-notes'
+  | 'task-manager'
+  | 'buggy-program'
   | 'help';
 
 export type WindowDisplayState = 'normal' | 'minimized' | 'maximized';
@@ -37,6 +46,8 @@ export interface WindowLaunchParams {
   controlPanelPage?: string;
   content?: string;
   mode?: string;
+  webAppId?: string;
+  webAppIconUrl?: string;
 }
 
 export interface WindowInstance {
@@ -124,7 +135,15 @@ export type IconName =
   | 'mail'
   | 'users'
   | 'ai-robot'
-  | 'cloud-drive';
+  | 'cloud-drive'
+  | 'winamp'
+  | 'games-folder'
+  | 'spider'
+  | 'snake'
+  | 'tetris'
+  | 'sticky-note'
+  | 'task-manager'
+  | 'sheep';
 
 export type VfsNodeType = 'drive' | 'folder' | 'file';
 
@@ -157,6 +176,7 @@ export interface DesktopIconItem {
   params?: WindowLaunchParams;
   system?: boolean;
   vfsId?: string;
+  customIconUrl?: string;
 }
 
 export interface ContextMenuItem {
@@ -219,9 +239,10 @@ export interface SystemPreferences {
   wallpaperMode: 'fill' | 'center' | 'tile';
   desktopColor: string;
   colorSchemeId: string;
-  screenSaver: 'none' | 'starfield' | 'mystify' | 'marquee' | 'pipes';
+  screenSaver: 'none' | 'starfield' | 'mystify' | 'marquee' | 'pipes' | 'flowerbox';
   screenSaverWaitMinutes: number;
   screenSaverText: string;
+  desktopSheepEnabled?: boolean;
   showBootSequence: boolean;
   showWelcomeOnStart: boolean;
   soundEnabled: boolean;

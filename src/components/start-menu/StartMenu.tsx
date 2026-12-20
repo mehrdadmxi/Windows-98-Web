@@ -4,11 +4,40 @@ import { useOSStore } from '../../state/useOSStore';
 import { Win98Icon } from '../icons/Win98Icons';
 import { vfs } from '../../filesystem/vfs';
 import { navigateToPath } from '../../config/legal';
+import {
+  InstalledWebApp,
+  WEB_APPS_CHANGED_EVENT,
+  isSafeHttpUrl,
+  loadInstalledWebApps,
+} from '../../utils/webApps';
+
+const FaviconIcon: React.FC<{ src?: string; size: number }> = ({ src, size }) => {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  if (src && !failed && isSafeHttpUrl(src)) {
+    return (
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        referrerPolicy="no-referrer"
+        onError={() => setFailed(true)}
+        className="object-contain shrink-0 rounded-[4px] bg-white/95 p-[1px]"
+        style={{ width: size, height: size }}
+      />
+    );
+  }
+  return <Win98Icon name="ie" size={size} />;
+};
 
 interface MenuEntry {
   id: string;
   label: string;
   icon: IconName;
+  customIconUrl?: string;
   appId?: AppId;
   params?: Record<string, unknown>;
   onClick?: () => void;
@@ -57,7 +86,11 @@ const SubmenuPanel: React.FC<{
                   }
                 }}
               >
-                <Win98Icon name={entry.icon} size={16} />
+                {entry.customIconUrl ? (
+                  <FaviconIcon src={entry.customIconUrl} size={16} />
+                ) : (
+                  <Win98Icon name={entry.icon} size={16} />
+                )}
                 <span className="flex-1 text-[11px]">{entry.label}</span>
                 {hasSub && (
                   <svg width="4" height="7" viewBox="0 0 4 7" shapeRendering="crispEdges" className="ml-3 shrink-0" aria-hidden="true">
@@ -98,9 +131,17 @@ export const StartMenu: React.FC = () => {
 
   const [hoverRootId, setHoverRootId] = useState<string | null>(null);
   const [mobilePath, setMobilePath] = useState<string[]>([]);
+  const [installedWebApps, setInstalledWebApps] = useState<InstalledWebApp[]>(() => loadInstalledWebApps());
   const [isMobile, setIsMobile] = useState<boolean>(() =>
     typeof window !== 'undefined' ? window.innerWidth < 640 : false
   );
+
+  useEffect(() => {
+    const sync = () => setInstalledWebApps(loadInstalledWebApps());
+    sync();
+    window.addEventListener(WEB_APPS_CHANGED_EVENT, sync);
+    return () => window.removeEventListener(WEB_APPS_CHANGED_EVENT, sync);
+  }, []);
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 639px)');
@@ -185,15 +226,20 @@ export const StartMenu: React.FC = () => {
             { id: 'wordpad', label: 'WordPad', icon: 'wordpad', appId: 'wordpad' },
             { id: 'cmd', label: 'MS-DOS Prompt', icon: 'cmd', appId: 'cmd' },
             { id: 'charmap', label: 'Character Map', icon: 'charmap', appId: 'charmap' },
+            { id: 'sticky-notes', label: 'Sticky Notes', icon: 'sticky-note', appId: 'sticky-notes' },
+            { id: 'task-manager', label: 'Task Manager', icon: 'task-manager', appId: 'task-manager' },
             { id: 'explorer', label: 'Windows Explorer', icon: 'explorer', appId: 'explorer', params: { path: 'C:\\' } },
             {
               id: 'entertainment',
               label: 'Entertainment',
               icon: 'folder',
               submenu: [
+                { id: 'winamp', label: 'Winamp 2.95', icon: 'winamp', appId: 'winamp' },
                 { id: 'wmp', label: 'Media Player', icon: 'media-player', appId: 'media-player' },
                 { id: 'soundrec', label: 'Sound Recorder', icon: 'sound-recorder', appId: 'sound-recorder' },
                 { id: 'volctl', label: 'Volume Control', icon: 'volume', appId: 'volume-control' },
+                { id: 'sheep', label: 'Desktop Sheep (Toggle)', icon: 'sheep', onClick: () => { const st = useOSStore.getState(); st.updatePreferences({ desktopSheepEnabled: !st.preferences.desktopSheepEnabled }); } },
+                { id: 'buggy', label: 'buggyprogram.exe', icon: 'msg-error', appId: 'buggy-program' },
               ],
             },
           ],
@@ -201,16 +247,46 @@ export const StartMenu: React.FC = () => {
         {
           id: 'games',
           label: 'Games',
-          icon: 'folder',
+          icon: 'games-folder',
           submenu: [
+            { id: 'games-hub', label: 'Open Games Folder...', icon: 'games-folder', appId: 'games-folder', separatorAfter: true },
             { id: 'minesweeper', label: 'Minesweeper', icon: 'minesweeper', appId: 'minesweeper' },
             { id: 'solitaire', label: 'Solitaire', icon: 'solitaire', appId: 'solitaire' },
+            { id: 'spider-solitaire', label: 'Spider Solitaire', icon: 'spider', appId: 'spider-solitaire' },
             { id: 'freecell', label: 'FreeCell', icon: 'freecell', appId: 'freecell' },
             { id: 'hearts', label: 'Hearts', icon: 'hearts', appId: 'hearts' },
             { id: 'pinball', label: '3D Pinball', icon: 'pinball', appId: 'pinball' },
+            { id: 'tetris', label: 'Tetris 98', icon: 'tetris', appId: 'tetris' },
+            { id: 'snake', label: 'Retro Snake 98', icon: 'snake', appId: 'snake' },
           ],
         },
         { id: 'ie', label: 'Internet Explorer', icon: 'ie', appId: 'ie' },
+        {
+          id: 'web-apps',
+          label: 'Web Apps',
+          icon: 'ie',
+          submenu: [
+            ...installedWebApps.map((wapp): MenuEntry => ({
+              id: `wapp-${wapp.id}`,
+              label: wapp.name,
+              icon: 'ie',
+              customIconUrl: wapp.iconUrl,
+              onClick: () =>
+                openApp('web-app', {
+                  webAppId: wapp.id,
+                  url: wapp.url,
+                  title: wapp.name,
+                  webAppIconUrl: wapp.iconUrl,
+                }),
+            })),
+            {
+              id: 'manage-web-apps',
+              label: 'Manage Web Apps...',
+              icon: 'ie',
+              onClick: () => openApp('ie', { url: 'app://installed' }),
+            },
+          ],
+        },
         { id: 'outlook', label: 'Outlook Express', icon: 'outlook', appId: 'outlook' },
         { id: 'ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
         { id: 'cloud-storage', label: 'Cloud Storage (Drive)', icon: 'cloud-drive', appId: 'cloud-storage' },
@@ -294,6 +370,10 @@ export const StartMenu: React.FC = () => {
       { label: 'Paint', icon: 'paint', appId: 'paint' },
       { label: 'Calculator', icon: 'calculator', appId: 'calculator' },
       { label: 'Terminal', icon: 'cmd', appId: 'cmd' },
+      { label: 'Winamp', icon: 'winamp', appId: 'winamp' },
+      { label: 'Games', icon: 'games-folder', appId: 'games-folder' },
+      { label: 'Sticky Notes', icon: 'sticky-note', appId: 'sticky-notes' },
+      { label: 'Task Mgr', icon: 'task-manager', appId: 'task-manager' },
       { label: 'Media', icon: 'media-player', appId: 'media-player' },
       { label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
       { label: 'Cloud Drive', icon: 'cloud-drive', appId: 'cloud-storage' },
@@ -344,6 +424,39 @@ export const StartMenu: React.FC = () => {
                 <Win98Icon name={app.icon} size={28} />
                 <span className="text-[10.5px] leading-tight text-center truncate w-full">{app.label}</span>
               </button>
+            ))}
+            {installedWebApps.slice(0, 6).map((wapp) => (
+              wapp.openMode === 'external' && isSafeHttpUrl(wapp.url) ? (
+                <a
+                  key={wapp.id}
+                  href={wapp.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setStartMenuOpen(false)}
+                  className="flex flex-col items-center gap-1.5 py-2 px-1 rounded-[6px] hover:bg-white/75 transition-colors no-underline text-[#1a1a1a]"
+                >
+                  <FaviconIcon src={wapp.iconUrl} size={28} />
+                  <span className="text-[10.5px] leading-tight text-center truncate w-full">{wapp.name}</span>
+                </a>
+              ) : (
+                <button
+                  key={wapp.id}
+                  type="button"
+                  onClick={() => {
+                    setStartMenuOpen(false);
+                    openApp('web-app', {
+                      webAppId: wapp.id,
+                      url: wapp.url,
+                      title: wapp.name,
+                      webAppIconUrl: wapp.iconUrl,
+                    });
+                  }}
+                  className="flex flex-col items-center gap-1.5 py-2 px-1 rounded-[6px] hover:bg-white/75 transition-colors cursor-default"
+                >
+                  <FaviconIcon src={wapp.iconUrl} size={28} />
+                  <span className="text-[10.5px] leading-tight text-center truncate w-full">{wapp.name}</span>
+                </button>
+              )
             ))}
           </div>
 
@@ -496,6 +609,10 @@ export const StartMenu: React.FC = () => {
             { label: 'WordPad', icon: 'wordpad' as IconName, appId: 'wordpad' as AppId },
             { label: 'Calculator', icon: 'calculator' as IconName, appId: 'calculator' as AppId },
             { label: 'Command Prompt', icon: 'cmd' as IconName, appId: 'cmd' as AppId },
+            { label: 'Winamp 2.95', icon: 'winamp' as IconName, appId: 'winamp' as AppId },
+            { label: 'Games Hub', icon: 'games-folder' as IconName, appId: 'games-folder' as AppId },
+            { label: 'Sticky Notes', icon: 'sticky-note' as IconName, appId: 'sticky-notes' as AppId },
+            { label: 'Task Manager', icon: 'task-manager' as IconName, appId: 'task-manager' as AppId },
             { label: 'Media Player', icon: 'media-player' as IconName, appId: 'media-player' as AppId },
             { label: 'Minesweeper', icon: 'minesweeper' as IconName, appId: 'minesweeper' as AppId },
             { label: 'Solitaire', icon: 'solitaire' as IconName, appId: 'solitaire' as AppId },
@@ -513,6 +630,44 @@ export const StartMenu: React.FC = () => {
               <span className="truncate">{item.label}</span>
             </button>
           ))}
+          {installedWebApps.length > 0 && (
+            <>
+              <div className="px-2 pt-2 pb-0.5 text-[10px] text-white/50 uppercase tracking-wider">Web Apps</div>
+              {installedWebApps.map((wapp) => (
+                wapp.openMode === 'external' && isSafeHttpUrl(wapp.url) ? (
+                  <a
+                    key={wapp.id}
+                    href={wapp.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setStartMenuOpen(false)}
+                    className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-white/12 text-left text-[11.5px] whitespace-nowrap no-underline text-white"
+                  >
+                    <FaviconIcon src={wapp.iconUrl} size={18} />
+                    <span className="truncate">{wapp.name}</span>
+                  </a>
+                ) : (
+                  <button
+                    key={wapp.id}
+                    type="button"
+                    onClick={() => {
+                      setStartMenuOpen(false);
+                      openApp('web-app', {
+                        webAppId: wapp.id,
+                        url: wapp.url,
+                        title: wapp.name,
+                        webAppIconUrl: wapp.iconUrl,
+                      });
+                    }}
+                    className="flex items-center gap-2.5 px-2 py-1.5 hover:bg-white/12 text-left text-[11.5px] whitespace-nowrap"
+                  >
+                    <FaviconIcon src={wapp.iconUrl} size={18} />
+                    <span className="truncate">{wapp.name}</span>
+                  </button>
+                )
+              ))}
+            </>
+          )}
         </div>
 
         {/* Live-Style Tiles */}
@@ -575,6 +730,10 @@ export const StartMenu: React.FC = () => {
       { label: 'Calculator', icon: 'calculator', appId: 'calculator' },
       { label: 'Media Player', icon: 'media-player', appId: 'media-player' },
       { label: 'Command Prompt', icon: 'cmd', appId: 'cmd' },
+      { label: 'Winamp 2.95', icon: 'winamp', appId: 'winamp' },
+      { label: 'Games Folder', icon: 'games-folder', appId: 'games-folder' },
+      { label: 'Sticky Notes', icon: 'sticky-note', appId: 'sticky-notes' },
+      { label: 'Task Manager', icon: 'task-manager', appId: 'task-manager' },
       { label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant' },
       { label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage' },
     ];
@@ -607,10 +766,48 @@ export const StartMenu: React.FC = () => {
                 }}
                 className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[3px] hover:bg-gradient-to-b hover:from-[#e6f4fd] hover:to-[#cde8fb] hover:outline-1 hover:outline-[#93c5fd] text-left text-[11.5px]"
               >
-                <Win98Icon name={app.icon} size={22} />
+              <Win98Icon name={app.icon} size={22} />
                 <span>{app.label}</span>
               </button>
             ))}
+            {installedWebApps.length > 0 && (
+              <>
+                <div className="border-t border-[#e2e8f0] my-1 mx-1" />
+                {installedWebApps.slice(0, 4).map((wapp) => (
+                  wapp.openMode === 'external' && isSafeHttpUrl(wapp.url) ? (
+                    <a
+                      key={wapp.id}
+                      href={wapp.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setStartMenuOpen(false)}
+                      className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[3px] hover:bg-gradient-to-b hover:from-[#e6f4fd] hover:to-[#cde8fb] hover:outline-1 hover:outline-[#93c5fd] text-left text-[11.5px] no-underline text-[#0f172a]"
+                    >
+                      <FaviconIcon src={wapp.iconUrl} size={20} />
+                      <span className="truncate">{wapp.name}</span>
+                    </a>
+                  ) : (
+                    <button
+                      key={wapp.id}
+                      type="button"
+                      onClick={() => {
+                        setStartMenuOpen(false);
+                        openApp('web-app', {
+                          webAppId: wapp.id,
+                          url: wapp.url,
+                          title: wapp.name,
+                          webAppIconUrl: wapp.iconUrl,
+                        });
+                      }}
+                      className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[3px] hover:bg-gradient-to-b hover:from-[#e6f4fd] hover:to-[#cde8fb] hover:outline-1 hover:outline-[#93c5fd] text-left text-[11.5px]"
+                    >
+                      <FaviconIcon src={wapp.iconUrl} size={20} />
+                      <span className="truncate">{wapp.name}</span>
+                    </button>
+                  )
+                ))}
+              </>
+            )}
           </div>
           <div className="pt-2 mt-2 border-t border-[#e2e8f0] flex items-center justify-center gap-2 text-[10px]">
             <a

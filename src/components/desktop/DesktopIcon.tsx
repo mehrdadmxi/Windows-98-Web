@@ -3,6 +3,7 @@ import { DesktopIconItem } from '../../types/os';
 import { useOSStore } from '../../state/useOSStore';
 import { isLightWallpaper, isModernEdition } from '../../utils/windowsEditions';
 import { Win98Icon } from '../icons/Win98Icons';
+import { isSafeHttpUrl } from '../../utils/webApps';
 
 interface DesktopIconProps {
   icon: DesktopIconItem;
@@ -38,7 +39,12 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
   const lightBg = isLightBg ?? isLightWallpaper(wallpaperId, desktopColor);
 
   const [draft, setDraft] = useState(icon.label);
+  const [imgFailed, setImgFailed] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [icon.customIconUrl]);
 
   useEffect(() => {
     setDraft(icon.label);
@@ -94,7 +100,21 @@ export const DesktopIcon: React.FC<DesktopIconProps> = ({
       }}
     >
       <div className="relative flex items-center justify-center mb-[4px]">
-        <Win98Icon name={icon.icon} size={iconSize} />
+        {icon.customIconUrl && !imgFailed && isSafeHttpUrl(icon.customIconUrl) ? (
+          <img
+            src={icon.customIconUrl}
+            alt=""
+            width={iconSize}
+            height={iconSize}
+            referrerPolicy="no-referrer"
+            draggable={false}
+            onError={() => setImgFailed(true)}
+            className="object-contain rounded-[6px] bg-white/90 p-[2px] shadow-sm border border-black/15"
+            style={{ width: iconSize, height: iconSize }}
+          />
+        ) : (
+          <Win98Icon name={icon.icon} size={iconSize} />
+        )}
       </div>
 
       {renaming ? (

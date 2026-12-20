@@ -342,6 +342,346 @@ async function startServer() {
     });
   });
 
+  // SSRF-safe web metadata & PWA manifest inspector for Internet Explorer "Install App"
+  const blockedManifestHosts = new Set([
+    'localhost',
+    'metadata.google.internal',
+    'metadata.azure.com',
+    'metadata',
+    'instance-data',
+  ]);
+
+  const validatePublicWebUrl = (raw: string): URL | null => {
+    try {
+      const parsed = new URL(raw.trim());
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+      if (parsed.username || parsed.password) return null;
+      if (parsed.port && parsed.port !== '80' && parsed.port !== '443') return null;
+      const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+      if (
+        !host ||
+        blockedManifestHosts.has(host) ||
+        host.endsWith('.localhost') ||
+        host.endsWith('.local') ||
+        host.endsWith('.internal') ||
+        host.endsWith('.home.arpa') ||
+        !host.includes('.')
+      ) {
+        return null;
+      }
+      if (host.includes(':')) {
+        if (
+          host === '::1' ||
+          host === '::' ||
+          host.startsWith('fc') ||
+          host.startsWith('fd') ||
+          host.startsWith('fe80') ||
+          host.startsWith('::ffff:') ||
+          host.startsWith('ff')
+        ) {
+          return null;
+        }
+      }
+      if (/^(0x[0-9a-f]+|\d+)$/i.test(host)) return null;
+      const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+      if (v4) {
+        const [a, b, c, d] = v4.slice(1).map(Number);
+        if ([a, b, c, d].some((n) => !Number.isFinite(n) || n < 0 || n > 255)) return null;
+        if (
+          a === 0 ||
+          a === 10 ||
+          a === 127 ||
+          (a === 169 && b === 254) ||
+          (a === 172 && b >= 16 && b <= 31) ||
+          (a === 192 && b === 168) ||
+          (a === 100 && b >= 64 && b <= 127) ||
+          a >= 224
+        ) {
+          return null;
+        }
+      }
+      return parsed;
+    } catch {
+      return null;
+    }
+  };
+
+  const decodeEntities = (s: string) =>
+    s
+      .replace(/&amp;/gi, '&')
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&#(\d+);/g, (_m, c) => {
+        const n = Number(c);
+        return Number.isFinite(n) && n >= 32 && n <= 126 ? String.fromCharCode(n) : ' ';
+      })
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  const parseTagAttrs = (tag: string): Record<string, string> => {
+    const out: Record<string, string> = {};
+    const re = /([a-zA-Z_:][a-zA-Z0-9_.:-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/g;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(tag)) !== null) {
+      out[m[1].toLowerCase()] = decodeEntities(m[2] ?? m[3] ?? m[4] ?? '');
+    }
+    return out;
+  };
+
+  const readLimitedBody = async (resp: globalThis.Response, maxBytes: number): Promise<string> => {
+    if (!resp.body) return (await resp.text()).slice(0, maxBytes);
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder('utf-8', { fatal: false });
+    let total = 0;
+    let text = '';
+    try {
+      while (total < maxBytes) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (value) {
+          const rem = maxBytes - total;
+          const chunk = value.byteLength > rem ? value.subarray(0, rem) : value;
+          text += decoder.decode(chunk, { stream: true });
+          total += chunk.byteLength;
+        }
+      }
+      text += decoder.decode();
+    } finally {
+      try {
+        await reader.cancel();
+      } catch {
+        // ignore
+      }
+    }
+    return text;
+  };
+
+  const fetchSafeWeb = async (start: URL, accept: string, signal: AbortSignal) => {
+    let cur = start;
+    for (let hop = 0; hop <= 3; hop++) {
+      const resp = await fetch(cur.toString(), {
+        method: 'GET',
+        redirect: 'manual',
+        headers: {
+          Accept: accept,
+          'User-Agent': 'Mozilla/5.0 (compatible; WebAppInspector/1.0)',
+        },
+        signal,
+      });
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc || hop === 3) return null;
+        const next = validatePublicWebUrl(new URL(loc, cur).toString());
+        if (!next) return null;
+        cur = next;
+        continue;
+      }
+      return { resp, finalUrl: cur };
+    }
+    return null;
+  };
+
+  const resolvePublicAsset = (href: string | undefined, base: URL): string => {
+    if (!href) return '';
+    try {
+      const u = new URL(href.trim(), base).toString();
+      return validatePublicWebUrl(u) ? u : '';
+    } catch {
+      return '';
+    }
+  };
+
+  app.get('/api/web/manifest', async (req: Request, res: Response) => {
+    const rawTarget = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const validated = validatePublicWebUrl(rawTarget);
+    if (!validated) {
+      res.status(400).json({ error: 'Only public http:// and https:// URLs are supported.' });
+      return;
+    }
+
+    const fallbackTitle = validated.hostname.replace(/^www\./i, '');
+    const fallbackIcon = `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(validated.hostname)}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+
+    try {
+      const fetched = await fetchSafeWeb(
+        validated,
+        'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+        controller.signal
+      );
+      if (!fetched) {
+        res.json({
+          url: validated.toString(),
+          title: fallbackTitle,
+          description: '',
+          iconUrl: fallbackIcon,
+          embeddable: true,
+          reachable: false,
+        });
+        return;
+      }
+
+      const { resp, finalUrl } = fetched;
+      const xfo = (resp.headers.get('x-frame-options') || '').toLowerCase();
+      const csp = resp.headers.get('content-security-policy') || '';
+      const faMatch = csp.match(/(?:^|;)\s*frame-ancestors\s+([^;]+)/i);
+      let embeddable = true;
+      let frameBlockReason: string | undefined;
+      if (xfo.includes('deny')) {
+        embeddable = false;
+        frameBlockReason = 'X-Frame-Options: DENY';
+      } else if (xfo.includes('sameorigin')) {
+        embeddable = false;
+        frameBlockReason = 'X-Frame-Options: SAMEORIGIN';
+      } else if (xfo.includes('allow-from')) {
+        embeddable = false;
+        frameBlockReason = 'X-Frame-Options: ALLOW-FROM';
+      } else if (faMatch) {
+        const dir = faMatch[1].trim().toLowerCase();
+        if (dir === "'none'") {
+          embeddable = false;
+          frameBlockReason = "CSP frame-ancestors 'none'";
+        } else if (!dir.split(/\s+/).some((t) => t === '*' || t === 'https:' || t === 'http:')) {
+          embeddable = false;
+          frameBlockReason = 'CSP frame-ancestors restricted';
+        }
+      }
+
+      let title = finalUrl.hostname.replace(/^www\./i, '');
+      let description = '';
+      let iconUrl = `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(finalUrl.hostname)}`;
+      let manifestUrl = '';
+
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (resp.ok && (ct.includes('text/html') || ct.includes('application/xhtml') || !ct)) {
+        const html = await readLimitedBody(resp, 262144);
+        const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+        if (titleMatch?.[1]) {
+          const cleaned = decodeEntities(titleMatch[1]).slice(0, 80);
+          if (cleaned) title = cleaned;
+        }
+
+        let ogTitle = '';
+        let ogDesc = '';
+        let ogImage = '';
+        for (const tag of html.match(/<meta\b[^>]*>/gi) || []) {
+          const attrs = parseTagAttrs(tag);
+          const name = (attrs.name || '').toLowerCase();
+          const prop = (attrs.property || '').toLowerCase();
+          const content = attrs.content || '';
+          if (!content) continue;
+          if (name === 'description' && !description) description = content.slice(0, 200);
+          if (name === 'application-name' && !ogTitle) ogTitle = content.slice(0, 64);
+          if (prop === 'og:title' && !ogTitle) ogTitle = content.slice(0, 64);
+          if (prop === 'og:description' && !ogDesc) ogDesc = content.slice(0, 200);
+          if (prop === 'og:image' && !ogImage) ogImage = content;
+        }
+        if (!description && ogDesc) description = ogDesc;
+        if (title === finalUrl.hostname.replace(/^www\./i, '') && ogTitle) title = ogTitle;
+
+        let bestIcon = '';
+        let bestScore = 0;
+        for (const tag of html.match(/<link\b[^>]*>/gi) || []) {
+          const attrs = parseTagAttrs(tag);
+          const rel = (attrs.rel || '').toLowerCase();
+          const href = attrs.href || '';
+          if (!href) continue;
+          if (rel === 'manifest' && !manifestUrl) {
+            manifestUrl = resolvePublicAsset(href, finalUrl);
+            continue;
+          }
+          if (rel.includes('apple-touch-icon') || rel.includes('icon')) {
+            const resolved = resolvePublicAsset(href, finalUrl);
+            if (!resolved) continue;
+            let score = rel.includes('apple-touch-icon') ? 100 : 20;
+            const sz = parseInt((attrs.sizes || '').split('x')[0] || '0', 10);
+            if (Number.isFinite(sz) && sz > 0) score += Math.min(sz, 512);
+            if (score > bestScore) {
+              bestScore = score;
+              bestIcon = resolved;
+            }
+          }
+        }
+        if (bestIcon) iconUrl = bestIcon;
+        else if (ogImage) {
+          const safeOg = resolvePublicAsset(ogImage, finalUrl);
+          if (safeOg) iconUrl = safeOg;
+        }
+
+        if (manifestUrl) {
+          try {
+            const mFetch = await fetchSafeWeb(
+              new URL(manifestUrl),
+              'application/manifest+json,application/json;q=0.9,*/*;q=0.5',
+              controller.signal
+            );
+            if (mFetch && mFetch.resp.ok) {
+              const rawM = await readLimitedBody(mFetch.resp, 65536);
+              const parsed = JSON.parse(rawM) as {
+                short_name?: unknown;
+                name?: unknown;
+                description?: unknown;
+                icons?: Array<{ src?: unknown; sizes?: unknown }>;
+              };
+              if (typeof parsed.short_name === 'string' && parsed.short_name.trim()) {
+                title = parsed.short_name.trim().slice(0, 48);
+              } else if (typeof parsed.name === 'string' && parsed.name.trim()) {
+                title = parsed.name.trim().slice(0, 48);
+              }
+              if (!description && typeof parsed.description === 'string' && parsed.description.trim()) {
+                description = parsed.description.trim().slice(0, 200);
+              }
+              if (Array.isArray(parsed.icons)) {
+                let bestMI = '';
+                let bestMSz = 0;
+                for (const ic of parsed.icons) {
+                  if (!ic || typeof ic.src !== 'string') continue;
+                  const resolved = resolvePublicAsset(ic.src, mFetch.finalUrl);
+                  if (!resolved) continue;
+                  const sz = typeof ic.sizes === 'string' ? parseInt(ic.sizes.split('x')[0] || '0', 10) : 0;
+                  const score = Number.isFinite(sz) ? sz : 16;
+                  if (score >= bestMSz) {
+                    bestMSz = score;
+                    bestMI = resolved;
+                  }
+                }
+                if (bestMI) iconUrl = bestMI;
+              }
+            }
+          } catch {
+            // ignore manifest errors
+          }
+        }
+      }
+
+      res.json({
+        url: finalUrl.toString(),
+        title: title.slice(0, 64),
+        description: description.slice(0, 200),
+        iconUrl,
+        manifestUrl: manifestUrl || undefined,
+        embeddable,
+        frameBlockReason,
+        reachable: resp.ok,
+      });
+    } catch {
+      res.json({
+        url: validated.toString(),
+        title: fallbackTitle,
+        description: '',
+        iconUrl: fallbackIcon,
+        embeddable: true,
+        reachable: false,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
   // Public admin setup status (returns zero secrets)
   app.get('/api/admin/status', (_req: Request, res: Response) => {
     const configuredViaEnv = Boolean(getEnvAdminPassword());

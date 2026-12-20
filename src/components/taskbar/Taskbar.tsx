@@ -66,6 +66,18 @@ export const Taskbar: React.FC = () => {
       { label: 'Minimize All Windows', onClick: minimizeAllWindows },
       { separator: true },
       {
+        label: 'Task Manager',
+        icon: 'task-manager',
+        onClick: () => openApp('task-manager'),
+      },
+      {
+        label: preferences.desktopSheepEnabled ? 'Hide Desktop Sheep' : 'Show Desktop Sheep',
+        icon: 'sheep',
+        checked: Boolean(preferences.desktopSheepEnabled),
+        onClick: () => updatePreferences({ desktopSheepEnabled: !preferences.desktopSheepEnabled }),
+      },
+      { separator: true },
+      {
         label: 'Windows Edition & Themes...',
         icon: 'display',
         onClick: () => openApp('control-panel', { controlPanelPage: 'edition' }),

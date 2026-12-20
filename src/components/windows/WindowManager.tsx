@@ -12,6 +12,7 @@ const CalculatorApp = lazy(() => import('../../applications/calculator/Calculato
 const CharacterMapApp = lazy(() => import('../../applications/charmap/CharacterMapApp'));
 const CommandPromptApp = lazy(() => import('../../applications/command-prompt/CommandPromptApp'));
 const InternetExplorerApp = lazy(() => import('../../applications/browser/InternetExplorerApp'));
+const InstalledWebAppWindow = lazy(() => import('../../applications/browser/InstalledWebAppWindow'));
 const OutlookExpressApp = lazy(() => import('../../applications/outlook/OutlookExpressApp'));
 const MediaPlayerApp = lazy(() => import('../../applications/media-player/MediaPlayerApp'));
 const SoundRecorderApp = lazy(() => import('../../applications/sound-recorder/SoundRecorderApp'));
@@ -26,9 +27,17 @@ const AdminConsoleApp = lazy(() => import('../../applications/admin/AdminConsole
 
 const MinesweeperApp = lazy(() => import('../../games/minesweeper/MinesweeperApp'));
 const SolitaireApp = lazy(() => import('../../games/solitaire/SolitaireApp'));
+const SpiderSolitaireApp = lazy(() => import('../../games/spider/SpiderSolitaireApp'));
 const FreeCellApp = lazy(() => import('../../games/freecell/FreeCellApp'));
 const HeartsApp = lazy(() => import('../../games/hearts/HeartsApp'));
 const PinballApp = lazy(() => import('../../games/pinball/PinballApp'));
+const SnakeApp = lazy(() => import('../../games/snake/SnakeApp'));
+const TetrisApp = lazy(() => import('../../games/tetris/TetrisApp'));
+const WinampApp = lazy(() => import('../../applications/winamp/WinampApp'));
+const GamesFolderApp = lazy(() => import('../../applications/games-folder/GamesFolderApp'));
+const StickyNotesApp = lazy(() => import('../../applications/sticky-notes/StickyNotesApp'));
+const TaskManagerApp = lazy(() => import('../../applications/task-manager/TaskManagerApp'));
+const BuggyProgramApp = lazy(() => import('../../applications/buggy-program/BuggyProgramApp'));
 
 function renderApp(win: WindowInstance) {
   switch (win.appId) {
@@ -56,6 +65,8 @@ function renderApp(win: WindowInstance) {
       return <CommandPromptApp win={win} />;
     case 'ie':
       return <InternetExplorerApp win={win} />;
+    case 'web-app':
+      return <InstalledWebAppWindow win={win} />;
     case 'outlook':
       return <OutlookExpressApp win={win} />;
     case 'media-player':
@@ -84,6 +95,22 @@ function renderApp(win: WindowInstance) {
       return <HeartsApp win={win} />;
     case 'pinball':
       return <PinballApp win={win} />;
+    case 'spider-solitaire':
+      return <SpiderSolitaireApp win={win} />;
+    case 'snake':
+      return <SnakeApp win={win} />;
+    case 'tetris':
+      return <TetrisApp win={win} />;
+    case 'winamp':
+      return <WinampApp win={win} />;
+    case 'games-folder':
+      return <GamesFolderApp win={win} />;
+    case 'sticky-notes':
+      return <StickyNotesApp win={win} />;
+    case 'task-manager':
+      return <TaskManagerApp win={win} />;
+    case 'buggy-program':
+      return <BuggyProgramApp win={win} />;
     default:
       return <div className="p-4">Application not found.</div>;
   }

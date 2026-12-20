@@ -723,6 +723,110 @@ export const Win98Icon: React.FC<Win98IconProps> = ({ name, size = 32, className
         </svg>
       );
 
+    case 'winamp':
+      return (
+        <svg {...props} shapeRendering="geometricPrecision">
+          <rect x="4" y="3" width="24" height="26" rx="2" fill="#23252a" stroke="#000" strokeWidth="1.2" />
+          <rect x="6" y="5" width="20" height="22" fill="#3a3d45" stroke="#5a5f6b" strokeWidth="0.8" />
+          <polygon points="18,6 10,17 15.5,17 13.5,26 22,14.5 16.5,14.5" fill="#ffd426" stroke="#8a5a00" strokeWidth="1" />
+        </svg>
+      );
+
+    case 'games-folder':
+      return (
+        <svg {...props}>
+          <path d="M2 7 H12 L15 10 H29 V26 H2 Z" fill="#ffd966" stroke="#000" strokeWidth="1" />
+          <rect x="3" y="11" width="25" height="14" fill="#ffc933" />
+          <rect x="8" y="14" width="16" height="9" rx="3" fill="#2d3748" stroke="#000" strokeWidth="1" />
+          <rect x="11" y="17" width="4" height="1.5" fill="#fff" />
+          <rect x="12.25" y="15.75" width="1.5" height="4" fill="#fff" />
+          <circle cx="19.5" cy="17.5" r="1.1" fill="#ff4d4f" />
+          <circle cx="21.5" cy="19.5" r="1.1" fill="#40e0d0" />
+        </svg>
+      );
+
+    case 'spider':
+      return (
+        <svg {...props} shapeRendering="geometricPrecision">
+          <rect x="5" y="3" width="22" height="26" rx="2" fill="#fff" stroke="#000" strokeWidth="1.2" />
+          <ellipse cx="16" cy="17" rx="4.5" ry="5.5" fill="#1a202c" />
+          <circle cx="16" cy="10.5" r="2.8" fill="#1a202c" />
+          <path d="M12 14 L7 10 M12 16 L6 16 M12 18 L7 22 M12 20 L8 25" stroke="#1a202c" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+          <path d="M20 14 L25 10 M20 16 L26 16 M20 18 L25 22 M20 20 L24 25" stroke="#1a202c" strokeWidth="1.3" fill="none" strokeLinecap="round" />
+          <circle cx="15" cy="10" r="0.7" fill="#00e5ff" />
+          <circle cx="17" cy="10" r="0.7" fill="#00e5ff" />
+        </svg>
+      );
+
+    case 'snake':
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="26" height="26" rx="2" fill="#0b2416" stroke="#000" strokeWidth="1.2" />
+          <rect x="7" y="19" width="14" height="4" fill="#32cd32" />
+          <rect x="17" y="11" width="4" height="12" fill="#32cd32" />
+          <rect x="9" y="11" width="12" height="4" fill="#3ee03e" />
+          <rect x="9" y="12" width="1.5" height="1.5" fill="#000" />
+          <rect x="6" y="12.5" width="3" height="1" fill="#ff3b30" />
+          <circle cx="22.5" cy="8.5" r="2.4" fill="#ff3b30" />
+          <rect x="22" y="5.5" width="1" height="2" fill="#65d46e" />
+        </svg>
+      );
+
+    case 'tetris':
+      return (
+        <svg {...props}>
+          <rect x="3" y="3" width="26" height="26" fill="#111827" stroke="#000" strokeWidth="1.2" />
+          {/* T piece */}
+          <rect x="12" y="6" width="5" height="5" fill="#a855f7" stroke="#000" strokeWidth="0.6" />
+          <rect x="7" y="11" width="5" height="5" fill="#a855f7" stroke="#000" strokeWidth="0.6" />
+          <rect x="12" y="11" width="5" height="5" fill="#a855f7" stroke="#000" strokeWidth="0.6" />
+          <rect x="17" y="11" width="5" height="5" fill="#a855f7" stroke="#000" strokeWidth="0.6" />
+          {/* Bottom blocks */}
+          <rect x="5" y="22" width="5" height="5" fill="#06b6d4" stroke="#000" strokeWidth="0.6" />
+          <rect x="10" y="22" width="5" height="5" fill="#06b6d4" stroke="#000" strokeWidth="0.6" />
+          <rect x="15" y="22" width="5" height="5" fill="#facc15" stroke="#000" strokeWidth="0.6" />
+          <rect x="20" y="22" width="5" height="5" fill="#ef4444" stroke="#000" strokeWidth="0.6" />
+          <rect x="20" y="17" width="5" height="5" fill="#ef4444" stroke="#000" strokeWidth="0.6" />
+        </svg>
+      );
+
+    case 'sticky-note':
+      return (
+        <svg {...props}>
+          <path d="M5 4 H27 V22 L21 28 H5 Z" fill="#fef08a" stroke="#000" strokeWidth="1.1" />
+          <path d="M21 22 H27 L21 28 Z" fill="#eab308" stroke="#000" strokeWidth="0.8" />
+          <rect x="5" y="4" width="22" height="5" fill="#fde047" />
+          <line x1="8" y1="13" x2="23" y2="13" stroke="#713f12" strokeWidth="1.1" />
+          <line x1="8" y1="17" x2="21" y2="17" stroke="#713f12" strokeWidth="1.1" />
+          <line x1="8" y1="21" x2="17" y2="21" stroke="#713f12" strokeWidth="1.1" />
+        </svg>
+      );
+
+    case 'task-manager':
+      return (
+        <svg {...props}>
+          <rect x="3" y="4" width="26" height="24" fill="#c0c0c0" stroke="#000" strokeWidth="1.2" />
+          <rect x="5" y="6" width="22" height="16" fill="#001a0d" stroke="#404040" strokeWidth="1" />
+          <path d="M6 15 H11 L13 9 L16 20 L18.5 13 L21 15 H26" fill="none" stroke="#00ff66" strokeWidth="1.6" />
+          <rect x="6" y="24" width="8" height="2" fill="#008000" />
+          <rect x="16" y="24" width="10" height="2" fill="#808080" />
+        </svg>
+      );
+
+    case 'sheep':
+      return (
+        <svg {...props} shapeRendering="geometricPrecision">
+          <ellipse cx="15" cy="17" rx="9" ry="7" fill="#fff" stroke="#111" strokeWidth="1.2" />
+          <circle cx="10" cy="14" r="3.2" fill="#fff" />
+          <circle cx="15" cy="12" r="3.4" fill="#fff" />
+          <circle cx="20" cy="14.5" r="3.1" fill="#fff" />
+          <ellipse cx="23.5" cy="14.5" rx="4" ry="3.2" fill="#222" stroke="#000" strokeWidth="0.8" />
+          <circle cx="24.5" cy="13.8" r="0.9" fill="#fff" />
+          <rect x="10" y="22" width="2.2" height="5" fill="#222" />
+          <rect x="17.5" y="22" width="2.2" height="5" fill="#222" />
+        </svg>
+      );
+
     case 'file-unknown':
     default:
       return (
