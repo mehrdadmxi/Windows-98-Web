@@ -68,6 +68,17 @@ export const DEFAULT_PREFERENCES: SystemPreferences = {
   desktopSheepEnabled: false,
 };
 
+const BUILTIN_GAME_APP_IDS = new Set<AppId>([
+  'minesweeper',
+  'solitaire',
+  'freecell',
+  'hearts',
+  'pinball',
+  'spider-solitaire',
+  'snake',
+  'tetris',
+]);
+
 export const DEFAULT_DESKTOP_ICONS: DesktopIconItem[] = [
   { id: 'icon-my-computer', label: 'My Computer', icon: 'my-computer', appId: 'my-computer', x: 4, y: 4, system: true },
   { id: 'icon-my-docs', label: 'My Documents', icon: 'my-documents', appId: 'explorer', params: { path: 'C:\\My Documents' }, x: 4, y: 80, system: true },
@@ -78,17 +89,15 @@ export const DEFAULT_DESKTOP_ICONS: DesktopIconItem[] = [
   { id: 'icon-briefcase', label: 'My Briefcase', icon: 'briefcase', appId: 'briefcase', x: 80, y: 4, system: true },
   { id: 'icon-explorer', label: 'Windows Explorer', icon: 'explorer', appId: 'explorer', params: { path: 'C:\\' }, x: 80, y: 80, system: true },
   { id: 'icon-cmd', label: 'MS-DOS Prompt', icon: 'cmd', appId: 'cmd', x: 80, y: 156, system: true },
-  { id: 'icon-minesweeper', label: 'Minesweeper', icon: 'minesweeper', appId: 'minesweeper', x: 80, y: 232 },
-  { id: 'icon-solitaire', label: 'Solitaire', icon: 'solitaire', appId: 'solitaire', x: 80, y: 314 },
-  { id: 'icon-pinball', label: '3D Pinball', icon: 'pinball', appId: 'pinball', x: 80, y: 390 },
-  { id: 'icon-ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant', x: 156, y: 4, system: true },
-  { id: 'icon-cloud-storage', label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage', x: 156, y: 80, system: true },
-  { id: 'icon-winamp', label: 'Winamp', icon: 'winamp', appId: 'winamp', x: 156, y: 156 },
-  { id: 'icon-games', label: 'Games', icon: 'games-folder', appId: 'games-folder', x: 156, y: 232 },
-  { id: 'icon-sticky-notes', label: 'Sticky Notes', icon: 'sticky-note', appId: 'sticky-notes', x: 156, y: 314 },
+  { id: 'icon-ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant', x: 80, y: 232, system: true },
+  { id: 'icon-cloud-storage', label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage', x: 80, y: 314, system: true },
+  { id: 'icon-winamp', label: 'Winamp', icon: 'winamp', appId: 'winamp', x: 80, y: 390 },
+  { id: 'icon-games', label: 'Games', icon: 'games-folder', appId: 'games-folder', x: 156, y: 4 },
+  { id: 'icon-sticky-notes', label: 'Sticky Notes', icon: 'sticky-note', appId: 'sticky-notes', x: 156, y: 80 },
 ];
 
 const WIN2K_MIGRATION_KEY = 'win2k_icon_pack_migrated_v1';
+const GAMES_IN_FOLDER_MIGRATION_KEY = 'win98_games_in_folder_migrated_v1';
 
 function loadPreferences(profileId?: string): SystemPreferences {
   try {
@@ -142,7 +151,7 @@ function loadDesktopIcons(profileId?: string): DesktopIconItem[] {
     if (!next.some((ic) => ic.appId === 'ai-assistant')) {
       next = [
         ...next,
-        { id: 'icon-ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant', x: 156, y: 4, system: true },
+        { id: 'icon-ai-robot', label: 'PixelBot AI', icon: 'ai-robot', appId: 'ai-assistant', x: 80, y: 232, system: true },
       ];
       changed = true;
     }
@@ -150,30 +159,40 @@ function loadDesktopIcons(profileId?: string): DesktopIconItem[] {
     if (!next.some((ic) => ic.appId === 'cloud-storage')) {
       next = [
         ...next,
-        { id: 'icon-cloud-storage', label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage', x: 156, y: 80, system: true },
+        { id: 'icon-cloud-storage', label: 'Cloud Storage', icon: 'cloud-drive', appId: 'cloud-storage', x: 80, y: 314, system: true },
       ];
       changed = true;
     }
     if (!next.some((ic) => ic.appId === 'winamp')) {
       next = [
         ...next,
-        { id: 'icon-winamp', label: 'Winamp', icon: 'winamp', appId: 'winamp', x: 156, y: 156 },
+        { id: 'icon-winamp', label: 'Winamp', icon: 'winamp', appId: 'winamp', x: 80, y: 390 },
       ];
       changed = true;
     }
     if (!next.some((ic) => ic.appId === 'games-folder')) {
       next = [
         ...next,
-        { id: 'icon-games', label: 'Games', icon: 'games-folder', appId: 'games-folder', x: 156, y: 232 },
+        { id: 'icon-games', label: 'Games', icon: 'games-folder', appId: 'games-folder', x: 156, y: 4 },
       ];
       changed = true;
     }
     if (!next.some((ic) => ic.appId === 'sticky-notes')) {
       next = [
         ...next,
-        { id: 'icon-sticky-notes', label: 'Sticky Notes', icon: 'sticky-note', appId: 'sticky-notes', x: 156, y: 314 },
+        { id: 'icon-sticky-notes', label: 'Sticky Notes', icon: 'sticky-note', appId: 'sticky-notes', x: 156, y: 80 },
       ];
       changed = true;
+    }
+    // One-time migration: remove all built-in games from the desktop so they live inside the Games folder
+    const gamesMigrationKey = getProfileStorageKey(GAMES_IN_FOLDER_MIGRATION_KEY, profileId);
+    if (localStorage.getItem(gamesMigrationKey) !== '1') {
+      const filtered = next.filter((ic) => !BUILTIN_GAME_APP_IDS.has(ic.appId));
+      if (filtered.length !== next.length) {
+        next = filtered;
+        changed = true;
+      }
+      localStorage.setItem(gamesMigrationKey, '1');
     }
     if (changed) {
       saveDesktopIcons(next, profileId);

@@ -282,9 +282,12 @@ DOS=HIGH,UMB`,
     // Games shortcuts in C:\Games
     { id: 'file-game-mine', name: 'Minesweeper.exe', parentId: 'dir-games', type: 'file', icon: 'minesweeper', appId: 'minesweeper', size: 28672, createdAt: now, updatedAt: now },
     { id: 'file-game-sol', name: 'Solitaire.exe', parentId: 'dir-games', type: 'file', icon: 'solitaire', appId: 'solitaire', size: 51200, createdAt: now, updatedAt: now },
+    { id: 'file-game-spider', name: 'SpiderSolitaire.exe', parentId: 'dir-games', type: 'file', icon: 'spider', appId: 'spider-solitaire', size: 65536, createdAt: now, updatedAt: now },
     { id: 'file-game-free', name: 'FreeCell.exe', parentId: 'dir-games', type: 'file', icon: 'freecell', appId: 'freecell', size: 46080, createdAt: now, updatedAt: now },
     { id: 'file-game-hearts', name: 'Hearts.exe', parentId: 'dir-games', type: 'file', icon: 'hearts', appId: 'hearts', size: 62464, createdAt: now, updatedAt: now },
     { id: 'file-game-pinball', name: 'Pinball.exe', parentId: 'dir-games', type: 'file', icon: 'pinball', appId: 'pinball', size: 98304, createdAt: now, updatedAt: now },
+    { id: 'file-game-tetris', name: 'Tetris98.exe', parentId: 'dir-games', type: 'file', icon: 'tetris', appId: 'tetris', size: 49152, createdAt: now, updatedAt: now },
+    { id: 'file-game-snake', name: 'Snake98.exe', parentId: 'dir-games', type: 'file', icon: 'snake', appId: 'snake', size: 40960, createdAt: now, updatedAt: now },
   ];
   return nodes;
 }
@@ -351,6 +354,15 @@ class VirtualFileSystem {
         seeds.forEach((n) => this.cache.set(n.id, n));
       } else {
         existing.forEach((n) => this.cache.set(n.id, n));
+        if (this.cache.has('dir-games')) {
+          const missingGames = createSeedNodes().filter(
+            (n) => n.parentId === 'dir-games' && !this.cache.has(n.id)
+          );
+          if (missingGames.length > 0) {
+            await this.putManyDB(missingGames);
+            missingGames.forEach((n) => this.cache.set(n.id, n));
+          }
+        }
       }
     } catch {
       // Fallback to in-memory seed if IndexedDB is blocked
