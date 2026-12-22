@@ -48,6 +48,59 @@ interface GuestEntry {
   date: string;
 }
 
+type TabViewMode = 'auto' | 'frame' | 'reader';
+
+interface ReaderBlock {
+  type: 'h1' | 'h2' | 'h3' | 'p' | 'li' | 'quote';
+  text: string;
+}
+
+interface ReaderLink {
+  text: string;
+  url: string;
+}
+
+interface ReaderImage {
+  src: string;
+  alt: string;
+}
+
+interface ReaderPayload {
+  url: string;
+  domain: string;
+  title: string;
+  siteName: string;
+  description: string;
+  iconUrl: string;
+  heroImage: string;
+  embeddable: boolean;
+  frameBlockReason?: string;
+  reachable: boolean;
+  statusCode: number;
+  dir: 'rtl' | 'ltr';
+  blocks: ReaderBlock[];
+  links: ReaderLink[];
+  images: ReaderImage[];
+}
+
+interface WebSearchResult {
+  title: string;
+  url: string;
+  snippet: string;
+  domain: string;
+  iconUrl: string;
+  source: 'web' | 'wiki-fa' | 'wiki-en';
+}
+
+function safeDecodeQuery(url: string): string {
+  const raw = (url.split('?q=')[1] || '').split('&')[0] || '';
+  try {
+    return decodeURIComponent(raw).trim();
+  } catch {
+    return raw.trim();
+  }
+}
+
 interface BrowserTab {
   id: string;
   history: string[];
@@ -55,6 +108,7 @@ interface BrowserTab {
   reloadKey: number;
   loading: boolean;
   title?: string;
+  viewMode: TabViewMode;
 }
 
 interface InstallDraft {
@@ -85,13 +139,14 @@ function loadGuestbook(): GuestEntry[] {
   ];
 }
 
-function createTab(initialUrl: string): BrowserTab {
+function createTab(initialUrl: string, viewMode: TabViewMode = 'auto'): BrowserTab {
   return {
     id: `tab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     history: [initialUrl],
     histIdx: 0,
     reloadKey: 0,
     loading: isSafeHttpUrl(initialUrl),
+    viewMode,
   };
 }
 
@@ -177,12 +232,30 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
   const [catalogCategory, setCatalogCategory] = useState<string>('All');
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogModeFilter, setCatalogModeFilter] = useState<'all' | 'window' | 'external'>('all');
+  const [readerCache, setReaderCache] = useState<Record<string, ReaderPayload>>({});
+  const [readerLoading, setReaderLoading] = useState<Record<string, boolean>>({});
+  const [readerError, setReaderError] = useState<Record<string, string>>({});
+  const [searchResultsCache, setSearchResultsCache] = useState<Record<string, WebSearchResult[]>>({});
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
 
   const lastParamUrlRef = useRef<string | undefined>(win.params?.url);
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const currentUrl = activeTab.history[activeTab.histIdx];
   const currentSiteMeta = isSafeHttpUrl(currentUrl) ? siteMetaCache[currentUrl] : undefined;
+  const activeSearchQuery = currentUrl.startsWith('search://web') ? safeDecodeQuery(currentUrl) : '';
+  const activeViewMode: 'frame' | 'reader' =
+    activeTab.viewMode === 'reader'
+      ? 'reader'
+      : activeTab.viewMode === 'frame'
+        ? 'frame'
+        : currentSiteMeta?.embeddable === false
+          ? 'reader'
+          : 'frame';
+  const currentReader = isSafeHttpUrl(currentUrl) ? readerCache[currentUrl] : undefined;
+  const isCurrentReaderLoading = isSafeHttpUrl(currentUrl) ? Boolean(readerLoading[currentUrl]) : false;
+  const currentReaderError = isSafeHttpUrl(currentUrl) ? readerError[currentUrl] : undefined;
 
   useEffect(() => {
     const sync = () => setInstalledApps(loadInstalledWebApps());
@@ -237,6 +310,101 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
     };
   }, [currentUrl, siteMetaCache, activeTab.id]);
 
+  // Keep search input synced when navigating to search://web?q=...
+  useEffect(() => {
+    if (currentUrl.startsWith('search://web')) {
+      setSearchQuery(activeSearchQuery);
+    }
+  }, [currentUrl, activeSearchQuery]);
+
+  // Fetch live web search results (DuckDuckGo HTML + Wikipedia FA/EN)
+  useEffect(() => {
+    if (!currentUrl.startsWith('search://web') || !activeSearchQuery) {
+      setSearchLoading(false);
+      setSearchError(null);
+      return;
+    }
+    if (searchResultsCache[activeSearchQuery]) {
+      setSearchLoading(false);
+      setSearchError(null);
+      return;
+    }
+    let cancelled = false;
+    setSearchLoading(true);
+    setSearchError(null);
+    fetch(`/api/web/search?q=${encodeURIComponent(activeSearchQuery)}`)
+      .then(async (res) => {
+        const data = (await res.json()) as { results?: WebSearchResult[]; error?: string };
+        if (cancelled) return;
+        if (!res.ok) {
+          setSearchError(data.error || 'Could not reach search service right now.');
+          return;
+        }
+        setSearchResultsCache((prev) => ({
+          ...prev,
+          [activeSearchQuery]: Array.isArray(data.results) ? data.results : [],
+        }));
+      })
+      .catch(() => {
+        if (!cancelled) setSearchError('Could not reach live web search right now.');
+      })
+      .finally(() => {
+        if (!cancelled) setSearchLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUrl, activeSearchQuery, searchResultsCache]);
+
+  // Fetch Safe In-Site Reader View JSON whenever a site blocks framing or user picks Reader mode
+  useEffect(() => {
+    if (!isSafeHttpUrl(currentUrl) || activeViewMode !== 'reader') return;
+    if (readerCache[currentUrl] || readerLoading[currentUrl] || readerError[currentUrl]) return;
+    let cancelled = false;
+    setReaderLoading((prev) => ({ ...prev, [currentUrl]: true }));
+    setReaderError((prev) => {
+      const next = { ...prev };
+      delete next[currentUrl];
+      return next;
+    });
+    fetch(`/api/web/reader?url=${encodeURIComponent(currentUrl)}`)
+      .then(async (res) => {
+        const data = (await res.json()) as ReaderPayload & { error?: string };
+        if (cancelled) return;
+        if (!res.ok || data.error) {
+          setReaderError((prev) => ({
+            ...prev,
+            [currentUrl]: data.error || 'Could not load a reader preview for this page.',
+          }));
+          return;
+        }
+        setReaderCache((prev) => ({ ...prev, [currentUrl]: data }));
+        setTabs((prev) =>
+          prev.map((tab) =>
+            tab.id === activeTab.id && tab.history[tab.histIdx] === currentUrl
+              ? { ...tab, title: data.title || getHostLabel(currentUrl), loading: false }
+              : tab
+          )
+        );
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setReaderError((prev) => ({
+            ...prev,
+            [currentUrl]: 'Failed to connect to the in-site reader service.',
+          }));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setReaderLoading((prev) => ({ ...prev, [currentUrl]: false }));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [currentUrl, activeViewMode, readerCache, readerLoading, readerError, activeTab.id]);
+
   const recordHistory = (url: string) => {
     if (!isInternalPortalUrl(url) && !isSafeHttpUrl(url)) return;
     setGlobalHistory((prev) => {
@@ -246,7 +414,7 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
     });
   };
 
-  const navigate = (raw: string, targetTabId?: string) => {
+  const navigate = (raw: string, targetTabId?: string, preferredViewMode: TabViewMode = 'auto') => {
     const trimmed = raw.trim();
     if (!trimmed) return;
 
@@ -289,6 +457,7 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
           histIdx: nextHistory.length - 1,
           loading: isSafeHttpUrl(url),
           title: undefined,
+          viewMode: preferredViewMode,
         };
       })
     );
@@ -296,6 +465,12 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
       setAddress(url);
     }
     recordHistory(url);
+  };
+
+  const setTabViewMode = (mode: TabViewMode) => {
+    setTabs((prev) =>
+      prev.map((t) => (t.id === activeTab.id ? { ...t, viewMode: mode } : t))
+    );
   };
 
   const openNewTab = (url = 'home://welcome') => {
@@ -326,7 +501,12 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
     setTabs((prev) =>
       prev.map((t) =>
         t.id === activeTab.id
-          ? { ...t, histIdx: t.histIdx - 1, loading: isSafeHttpUrl(t.history[t.histIdx - 1]) }
+          ? {
+              ...t,
+              histIdx: t.histIdx - 1,
+              loading: isSafeHttpUrl(t.history[t.histIdx - 1]),
+              viewMode: 'auto',
+            }
           : t
       )
     );
@@ -337,7 +517,12 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
     setTabs((prev) =>
       prev.map((t) =>
         t.id === activeTab.id
-          ? { ...t, histIdx: t.histIdx + 1, loading: isSafeHttpUrl(t.history[t.histIdx + 1]) }
+          ? {
+              ...t,
+              histIdx: t.histIdx + 1,
+              loading: isSafeHttpUrl(t.history[t.histIdx + 1]),
+              viewMode: 'auto',
+            }
           : t
       )
     );
@@ -355,6 +540,25 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
         delete copy[currentUrl];
         return copy;
       });
+      setReaderCache((prev) => {
+        const copy = { ...prev };
+        delete copy[currentUrl];
+        return copy;
+      });
+      setReaderError((prev) => {
+        const copy = { ...prev };
+        delete copy[currentUrl];
+        return copy;
+      });
+    } else if (currentUrl.startsWith('search://web') && activeSearchQuery) {
+      setSearchResultsCache((prev) => {
+        const copy = { ...prev };
+        delete copy[activeSearchQuery];
+        return copy;
+      });
+      setTabs((prev) =>
+        prev.map((t) => (t.id === activeTab.id ? { ...t, reloadKey: t.reloadKey + 1 } : t))
+      );
     } else {
       setTabs((prev) =>
         prev.map((t) => (t.id === activeTab.id ? { ...t, reloadKey: t.reloadKey + 1 } : t))
@@ -1170,8 +1374,9 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
     }
 
     if (currentUrl.startsWith('search://web')) {
-      const q = decodeURIComponent((currentUrl.split('?q=')[1] || '').trim());
+      const q = activeSearchQuery;
       const qLower = q.toLowerCase();
+      const liveResults = q ? searchResultsCache[q] || [] : [];
       const internalMatches = RETRO_DIRECTORY.filter(
         (f) => !q || f.title.toLowerCase().includes(qLower) || f.url.toLowerCase().includes(qLower)
       );
@@ -1185,26 +1390,43 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
       const installedMatches = installedApps.filter(
         (a) => !q || a.name.toLowerCase().includes(qLower) || a.url.toLowerCase().includes(qLower)
       );
-      const wikiSearchUrl = `https://fa.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`;
+      const qIsRtl = /[\u0600-\u06FF]/.test(q);
+      const wikiSearchUrl = qIsRtl
+        ? `https://fa.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`
+        : `https://en.wikipedia.org/w/index.php?search=${encodeURIComponent(q)}`;
       const googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(q)}`;
-      const ddgSearchUrl = `https://duckduckgo.com/?q=${encodeURIComponent(q)}`;
 
       return (
         <div className="p-5 bg-white text-black min-h-full font-sans space-y-4">
-          <h1 className="text-[20px] font-bold text-[#000080]">WebSearch</h1>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h1 className="text-[20px] font-bold text-[#000080]">WebSearch</h1>
+              <p className="text-[11px] text-[#555]">
+                Search the live web (Persian &amp; English) and browse results directly inside this window.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="win98-btn px-2.5 py-1 text-[11px]"
+              onClick={() => navigate('home://welcome')}
+            >
+              Browse App Catalog
+            </button>
+          </div>
           <form
             onSubmit={(e) => {
               e.preventDefault();
               navigate(`search://web?q=${encodeURIComponent(searchQuery)}`);
             }}
-            className="flex gap-2 max-w-[520px]"
+            className="flex gap-2 max-w-[580px]"
           >
             <input
               type="text"
+              dir="auto"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="win98-sunken flex-1 px-2 py-1 bg-white text-[12px]"
-              placeholder="Search apps, sites, or the live web..."
+              placeholder="Search Persian or English websites, or enter a URL..."
             />
             <button type="submit" className="win98-btn px-4 py-1 text-[11px] font-bold">
               Search
@@ -1212,31 +1434,120 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
           </form>
 
           {q && (
-            <div className="bg-[#f4f7fb] border border-[#808080] p-3 flex flex-wrap items-center gap-2">
-              <span className="text-[11.5px] font-bold text-[#000080]">Search live web for &ldquo;{q}&rdquo;:</span>
-              <button
-                type="button"
-                className="win98-btn px-2.5 py-1 text-[11px]"
-                onClick={() => navigate(wikiSearchUrl)}
-              >
-                Wikipedia (FA) in IE
-              </button>
-              <a
-                href={googleSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="win98-btn px-2.5 py-1 text-[11px] no-underline text-black"
-              >
-                Google ↗
-              </a>
-              <a
-                href={ddgSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="win98-btn px-2.5 py-1 text-[11px] no-underline text-black"
-              >
-                DuckDuckGo ↗
-              </a>
+            <div className="space-y-3 border-b border-[#c0c0c0] pb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="font-bold text-[12.5px] text-[#000080]">
+                  Live Web Results for &ldquo;{q}&rdquo;
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="win98-btn px-2 py-0.5 text-[10.5px]"
+                    onClick={() => navigate(wikiSearchUrl, undefined, 'reader')}
+                  >
+                    Open Wikipedia Here
+                  </button>
+                  <a
+                    href={googleSearchUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="win98-btn px-2 py-0.5 text-[10.5px] no-underline text-black"
+                  >
+                    Google ↗
+                  </a>
+                </div>
+              </div>
+
+              {searchLoading && (
+                <div className="bg-[#f4f7fb] border border-[#b8c4d8] p-3 text-[12px] text-[#000080]">
+                  Searching the live web for &ldquo;{q}&rdquo;...
+                </div>
+              )}
+
+              {!searchLoading && searchError && (
+                <div className="bg-[#fff5f5] border border-[#c98a8a] p-3 text-[11.5px] text-[#7f1d1d] flex items-center justify-between gap-2 flex-wrap">
+                  <span>{searchError}</span>
+                  <button
+                    type="button"
+                    className="win98-btn px-2 py-0.5 text-[10.5px]"
+                    onClick={reloadCurrentTab}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {!searchLoading && !searchError && liveResults.length > 0 && (
+                <div className="space-y-2.5 max-w-[760px]">
+                  {liveResults.map((result) => {
+                    const isRtlItem = /[\u0600-\u06FF]/.test(`${result.title} ${result.snippet}`);
+                    const sourceLabel =
+                      result.source === 'wiki-fa'
+                        ? 'FA WIKI'
+                        : result.source === 'wiki-en'
+                          ? 'EN WIKI'
+                          : 'WEB';
+                    return (
+                      <div
+                        key={result.url}
+                        className="border border-[#d0d7e2] bg-[#fafcff] p-2.5 hover:border-[#000080] transition-colors"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-start gap-2 min-w-0 flex-1">
+                            <SafeSiteIcon src={result.iconUrl} size={18} className="mt-0.5" />
+                            <div className="min-w-0 flex-1" dir={isRtlItem ? 'rtl' : 'ltr'}>
+                              <button
+                                type="button"
+                                className="text-[13px] font-bold text-[#0000ee] hover:underline text-left w-full"
+                                style={{ textAlign: isRtlItem ? 'right' : 'left' }}
+                                onClick={() => navigate(result.url)}
+                              >
+                                {result.title}
+                              </button>
+                              <div className="flex items-center gap-1.5 text-[10.5px] text-[#006400] mt-0.5 flex-wrap">
+                                <span className="truncate">{result.domain}</span>
+                                <span className="px-1 py-0 bg-[#e6edf8] text-[#000080] border border-[#b0c0da] text-[9px] font-bold">
+                                  {sourceLabel}
+                                </span>
+                              </div>
+                              {result.snippet && (
+                                <p className="text-[11.5px] text-[#333] mt-1 leading-relaxed">
+                                  {result.snippet}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              className="win98-btn px-2 py-0.5 text-[10px] font-bold text-[#000080]"
+                              title="Open directly in Safe Reader Mode inside this window"
+                              onClick={() => navigate(result.url, undefined, 'reader')}
+                            >
+                              Reader
+                            </button>
+                            <a
+                              href={result.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Open in external browser tab"
+                              className="win98-btn px-1.5 py-0.5 text-[10px] no-underline text-[#333]"
+                            >
+                              ↗
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {!searchLoading && !searchError && liveResults.length === 0 && (
+                <div className="bg-[#ffffe1] border border-[#808080] p-2.5 text-[11.5px] text-[#333]">
+                  No live web results returned for &ldquo;{q}&rdquo;. Try different keywords or open Wikipedia above.
+                </div>
+              )}
             </div>
           )}
 
@@ -1372,41 +1683,249 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
 
     if (isSafeHttpUrl(currentUrl)) {
       const blockedByHeaders = currentSiteMeta?.embeddable === false;
-      if (blockedByHeaders) {
+      const modeSwitchControls = (
+        <div className="flex items-center gap-1 shrink-0 flex-wrap">
+          <button
+            type="button"
+            className={`px-2 py-0 text-[10px] font-bold ${
+              activeViewMode === 'frame' ? 'win98-btn-pressed text-[#000080]' : 'win98-btn'
+            }`}
+            onClick={() => setTabViewMode('frame')}
+          >
+            Live Frame
+          </button>
+          <button
+            type="button"
+            className={`px-2 py-0 text-[10px] font-bold ${
+              activeViewMode === 'reader' ? 'win98-btn-pressed text-[#006400]' : 'win98-btn'
+            }`}
+            onClick={() => setTabViewMode('reader')}
+          >
+            Reader View
+          </button>
+          <button
+            type="button"
+            className="win98-btn px-2 py-0 text-[10px] font-bold text-[#000080]"
+            onClick={() =>
+              installedByCurrentUrl
+                ? launchInstalledApp(installedByCurrentUrl)
+                : openInstallModal({
+                    url: currentUrl,
+                    defaultOpenMode: blockedByHeaders ? 'external' : 'window',
+                  })
+            }
+          >
+            {installedByCurrentUrl ? 'Open App' : '+ Install'}
+          </button>
+          <a
+            href={currentUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[#0000ee] underline text-[10px] font-bold ml-1"
+          >
+            External ↗
+          </a>
+        </div>
+      );
+
+      if (activeViewMode === 'reader') {
         return (
-          <div className="flex-1 flex flex-col items-center justify-center bg-[#f4f7fb] text-black p-6 min-h-full">
-            <div className="win98-raised bg-[var(--win-face)] p-5 max-w-[460px] w-full text-center space-y-3">
-              <div className="flex justify-center">
-                <SafeSiteIcon src={currentSiteMeta?.iconUrl || getFaviconForUrl(currentUrl)} size={48} />
-              </div>
-              <h2 className="text-[16px] font-bold text-[#000080]">
-                {currentSiteMeta?.title || getHostLabel(currentUrl)}
-              </h2>
-              <p className="text-[11px] text-[#006400] break-all">{currentUrl}</p>
-              {currentSiteMeta?.description && (
-                <p className="text-[11.5px] text-[#333] leading-relaxed">{currentSiteMeta.description}</p>
+          <div className="flex flex-col h-full bg-white text-black">
+            <div className="bg-[#eef6ee] border-b border-[#808080] px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 flex-wrap">
+              <span className="truncate text-[#1b4d1b]">
+                {blockedByHeaders
+                  ? `Safe In-Site Reader · ${getHostLabel(currentUrl)} restricts direct frames, so it opened cleanly here.`
+                  : `Safe In-Site Reader · Browsing ${getHostLabel(currentUrl)} inside this window.`}
+              </span>
+              {modeSwitchControls}
+            </div>
+
+            <div className="flex-1 overflow-auto bg-[#f4f7fb] p-4">
+              {isCurrentReaderLoading && !currentReader && (
+                <div className="max-w-[780px] mx-auto win98-raised bg-white p-6 text-center space-y-2">
+                  <div className="text-[13px] font-bold text-[#000080]">
+                    Loading {getHostLabel(currentUrl)} inside this window...
+                  </div>
+                  <div className="text-[11px] text-[#555] break-all">{currentUrl}</div>
+                </div>
               )}
-              <div className="bg-[#ffffe1] border border-[#808080] p-2.5 text-[11px] text-[#333] leading-relaxed">
-                This website restricts embedded windows ({currentSiteMeta?.frameBlockReason || 'frame policy'}).
-                You can open it directly in a new browser tab or install it as a shortcut in your Start Menu and Desktop.
-              </div>
-              <div className="flex flex-wrap justify-center gap-2 pt-1">
-                <a
-                  href={currentUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="win98-btn px-4 py-1.5 font-bold text-[11.5px] no-underline text-[#000080]"
+
+              {!isCurrentReaderLoading && currentReaderError && !currentReader && (
+                <div className="max-w-[540px] mx-auto win98-raised bg-[var(--win-face)] p-5 text-center space-y-3 mt-4">
+                  <div className="flex justify-center">
+                    <SafeSiteIcon src={currentSiteMeta?.iconUrl || getFaviconForUrl(currentUrl)} size={40} />
+                  </div>
+                  <h2 className="text-[15px] font-bold text-[#000080]">
+                    {currentSiteMeta?.title || getHostLabel(currentUrl)}
+                  </h2>
+                  <p className="text-[11px] text-[#006400] break-all">{currentUrl}</p>
+                  <div className="bg-[#ffffe1] border border-[#808080] p-2.5 text-[11px] text-[#333] leading-relaxed">
+                    {currentReaderError}
+                    {blockedByHeaders && ` (${currentSiteMeta?.frameBlockReason || 'frame restricted'})`}
+                  </div>
+                  <div className="flex flex-wrap justify-center gap-2">
+                    <button
+                      type="button"
+                      className="win98-btn px-3 py-1 text-[11px] font-bold"
+                      onClick={reloadCurrentTab}
+                    >
+                      Retry Reader
+                    </button>
+                    <button
+                      type="button"
+                      className="win98-btn px-3 py-1 text-[11px]"
+                      onClick={() => setTabViewMode('frame')}
+                    >
+                      Try Live Frame
+                    </button>
+                    <a
+                      href={currentUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="win98-btn px-3 py-1 text-[11px] font-bold no-underline text-[#000080]"
+                    >
+                      Open External ↗
+                    </a>
+                  </div>
+                </div>
+              )}
+
+              {currentReader && (
+                <article
+                  dir={currentReader.dir}
+                  className="max-w-[820px] mx-auto bg-white border border-[#b8c4d8] shadow-sm p-5 space-y-4"
                 >
-                  Open Site in New Tab ↗
-                </a>
-                <button
-                  type="button"
-                  className="win98-btn px-3 py-1.5 font-bold text-[11.5px]"
-                  onClick={() => openInstallModal({ url: currentUrl, defaultOpenMode: 'external' })}
-                >
-                  {installedByCurrentUrl ? 'Edit Installed App' : '+ Install as Web App'}
-                </button>
-              </div>
+                  <header className="border-b border-[#d0d7e2] pb-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <SafeSiteIcon src={currentReader.iconUrl} size={22} />
+                        <span className="text-[12px] font-bold text-[#000080] truncate">
+                          {currentReader.siteName}
+                        </span>
+                        <span className="text-[10.5px] text-[#006400] truncate" dir="ltr">
+                          {currentReader.domain}
+                        </span>
+                      </div>
+                      {!currentReader.reachable && (
+                        <span className="px-1.5 py-0.5 text-[10px] font-bold bg-[#fff1f2] text-[#991b1b] border border-[#fca5a5]">
+                          HTTP {currentReader.statusCode}
+                        </span>
+                      )}
+                    </div>
+                    <h1 className="text-[20px] font-bold text-[#111] leading-snug">
+                      {currentReader.title}
+                    </h1>
+                    {currentReader.description && (
+                      <p className="text-[12.5px] text-[#444] leading-relaxed">
+                        {currentReader.description}
+                      </p>
+                    )}
+                    {currentReader.heroImage && isSafeHttpUrl(currentReader.heroImage) && (
+                      <div className="pt-1">
+                        <img
+                          src={currentReader.heroImage}
+                          alt={currentReader.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full max-h-[300px] object-cover border border-[#d0d7e2] bg-[#f4f7fb]"
+                        />
+                      </div>
+                    )}
+                  </header>
+
+                  <div className="space-y-2.5 text-[13px] text-[#1f2937] leading-7">
+                    {currentReader.blocks.map((block, idx) => {
+                      if (block.type === 'h1') {
+                        return (
+                          <h2 key={idx} className="text-[17px] font-bold text-[#000080] pt-2">
+                            {block.text}
+                          </h2>
+                        );
+                      }
+                      if (block.type === 'h2') {
+                        return (
+                          <h3 key={idx} className="text-[15px] font-bold text-[#000080] pt-1.5">
+                            {block.text}
+                          </h3>
+                        );
+                      }
+                      if (block.type === 'h3') {
+                        return (
+                          <h4 key={idx} className="text-[13.5px] font-bold text-[#1f2937] pt-1">
+                            {block.text}
+                          </h4>
+                        );
+                      }
+                      if (block.type === 'li') {
+                        return (
+                          <div key={idx} className="flex gap-2 items-start">
+                            <span className="text-[#000080] font-bold mt-0.5">•</span>
+                            <span className="flex-1">{block.text}</span>
+                          </div>
+                        );
+                      }
+                      if (block.type === 'quote') {
+                        return (
+                          <blockquote
+                            key={idx}
+                            className="border-s-4 border-[#000080] bg-[#f4f7fb] px-3 py-2 text-[#333] italic"
+                          >
+                            {block.text}
+                          </blockquote>
+                        );
+                      }
+                      return <p key={idx}>{block.text}</p>;
+                    })}
+                  </div>
+
+                  {currentReader.images.length > 0 && (
+                    <section className="pt-2 border-t border-[#e5e7eb] space-y-2">
+                      <h3 className="text-[12.5px] font-bold text-[#000080]">Images</h3>
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                        {currentReader.images
+                          .filter((img) => isSafeHttpUrl(img.src))
+                          .map((img, idx) => (
+                            <div key={`${img.src}-${idx}`} className="border border-[#d0d7e2] bg-[#f9fafb] p-1">
+                              <img
+                                src={img.src}
+                                alt={img.alt}
+                                referrerPolicy="no-referrer"
+                                className="w-full h-[110px] object-cover"
+                              />
+                              {img.alt && (
+                                <div className="text-[10px] text-[#555] truncate mt-1">{img.alt}</div>
+                              )}
+                            </div>
+                          ))}
+                      </div>
+                    </section>
+                  )}
+
+                  {currentReader.links.length > 0 && (
+                    <section className="pt-3 border-t border-[#d0d7e2] space-y-2">
+                      <h3 className="text-[13px] font-bold text-[#000080]">
+                        Continue Browsing Inside This Window ({currentReader.links.length} links)
+                      </h3>
+                      <div className="grid sm:grid-cols-2 gap-1.5">
+                        {currentReader.links.map((link) => (
+                          <button
+                            key={link.url}
+                            type="button"
+                            onClick={() => navigate(link.url, undefined, 'reader')}
+                            className="text-start px-2.5 py-1.5 border border-[#d0d7e2] bg-[#f8fafc] hover:bg-[#eef4ff] hover:border-[#000080] flex items-center justify-between gap-2 min-w-0"
+                          >
+                            <span className="text-[11.5px] text-[#0000ee] underline truncate">
+                              {link.text}
+                            </span>
+                            <span className="text-[9.5px] text-[#666] shrink-0" dir="ltr">
+                              {getHostLabel(link.url)}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </article>
+              )}
             </div>
           </div>
         );
@@ -1418,37 +1937,17 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
             <span className="truncate text-[#333]">
               {activeTab.loading
                 ? `Loading ${getHostLabel(currentUrl)}...`
-                : `Viewing ${getHostLabel(currentUrl)}. Some sites block embedded frames.`}
+                : `Viewing ${getHostLabel(currentUrl)} live. Blank frame? Click Reader View.`}
             </span>
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                className="win98-btn px-2 py-0 text-[10px] font-bold text-[#000080]"
-                onClick={() =>
-                  installedByCurrentUrl
-                    ? launchInstalledApp(installedByCurrentUrl)
-                    : openInstallModal({ url: currentUrl })
-                }
-              >
-                {installedByCurrentUrl ? 'Open Installed App' : '+ Install App'}
-              </button>
-              <a
-                href={currentUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[#0000ee] underline text-[10px] font-bold"
-              >
-                Open in New Tab ↗
-              </a>
-            </div>
+            {modeSwitchControls}
           </div>
           <iframe
             key={`${activeTab.id}-${currentUrl}-${activeTab.reloadKey}`}
             src={currentUrl}
             title={activeTab.title || getHostLabel(currentUrl)}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock"
             referrerPolicy="no-referrer"
-            allow="fullscreen; clipboard-read; clipboard-write"
+            allow="fullscreen; autoplay; gamepad; pointer-lock; accelerometer; gyroscope; clipboard-read; clipboard-write"
             onLoad={() => {
               setTabs((prev) =>
                 prev.map((t) => (t.id === activeTab.id ? { ...t, loading: false } : t))
@@ -1582,6 +2081,18 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
           Apps ({installedApps.length})
         </button>
         <div className="flex-1" />
+        {isSafeHttpUrl(currentUrl) && (
+          <button
+            type="button"
+            className={`px-2 py-0.5 text-[11px] font-bold ${
+              activeViewMode === 'reader' ? 'win98-btn-pressed text-[#006400]' : 'win98-btn'
+            }`}
+            title="Switch between Live Frame and Safe In-Site Reader View"
+            onClick={() => setTabViewMode(activeViewMode === 'reader' ? 'frame' : 'reader')}
+          >
+            {activeViewMode === 'reader' ? 'Live Frame' : 'Reader View'}
+          </button>
+        )}
         <button
           type="button"
           className="win98-btn px-2.5 py-0.5 text-[11px] font-bold text-[#000080]"

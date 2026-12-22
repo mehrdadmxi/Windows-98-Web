@@ -1,0 +1,279 @@
+{
+  "entities": {
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "A real-time multiplayer game room supporting public lobbies and private invite-code rooms.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "description": "Six-character uppercase alphanumeric room code matching the document ID.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the room.",
+          "minLength": 1,
+          "maxLength": 50
+        },
+        "gameType": {
+          "type": "string",
+          "description": "Selected multiplayer game.",
+          "enum": ["tictactoe", "connect4", "gomoku"]
+        },
+        "isPrivate": {
+          "type": "boolean",
+          "description": "Whether the room is hidden from public lobby listings."
+        },
+        "status": {
+          "type": "string",
+          "description": "Room lifecycle state.",
+          "enum": ["waiting", "playing", "finished"]
+        },
+        "hostUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the room creator.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hostName": {
+          "type": "string",
+          "description": "Sanitized display name of the host (no PII).",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "guestUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the joining player, or null while waiting.",
+          "maxLength": 128
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Sanitized display name of the guest (no PII), or null while waiting.",
+          "maxLength": 40
+        },
+        "currentTurnUid": {
+          "type": "string",
+          "description": "UID of the player allowed to make the next move, or null when not playing.",
+          "maxLength": 128
+        },
+        "board": {
+          "type": "array",
+          "description": "Flat board array (9 for tictactoe, 42 for connect4, 81 for gomoku) with values 0 (empty), 1 (host), or 2 (guest)."
+        },
+        "lastMoveIndex": {
+          "type": "integer",
+          "description": "Index of the most recent move, or -1 before the first move."
+        },
+        "moveCount": {
+          "type": "integer",
+          "description": "Total moves played so far."
+        },
+        "winnerUid": {
+          "type": "string",
+          "description": "UID of the winner when outcome is host_win or guest_win, else null.",
+          "maxLength": 128
+        },
+        "outcome": {
+          "type": "string",
+          "description": "Final or ongoing match outcome.",
+          "enum": ["none", "host_win", "guest_win", "draw"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the room was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last room state change."
+        }
+      },
+      "required": [
+        "roomId",
+        "name",
+        "gameType",
+        "isPrivate",
+        "status",
+        "hostUid",
+        "hostName",
+        "guestUid",
+        "guestName",
+        "currentTurnUid",
+        "board",
+        "lastMoveIndex",
+        "moveCount",
+        "winnerUid",
+        "outcome",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomMessage": {
+      "title": "RoomMessage",
+      "description": "Immutable live chat message or rematch invite inside a game room.",
+      "type": "object",
+      "properties": {
+        "senderUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the message author.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "description": "Sanitized display name of the author.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "text": {
+          "type": "string",
+          "description": "Plain-text chat message content.",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "kind": {
+          "type": "string",
+          "description": "Message kind.",
+          "enum": ["chat", "rematch"]
+        },
+        "rematchCode": {
+          "type": "string",
+          "description": "Optional 6-character room code when kind is rematch.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was sent."
+        }
+      },
+      "required": ["senderUid", "senderName", "text", "kind", "rematchCode", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public aggregated player ranking and career stats without PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public player nickname.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "wins": { "type": "integer", "description": "Total wins." },
+        "losses": { "type": "integer", "description": "Total losses." },
+        "draws": { "type": "integer", "description": "Total draws." },
+        "gamesPlayed": { "type": "integer", "description": "Total completed matches (wins + losses + draws)." },
+        "points": { "type": "integer", "description": "Total ranking points (+30 win, +10 draw, +0 loss)." },
+        "currentStreak": { "type": "integer", "description": "Current consecutive win streak." },
+        "bestStreak": { "type": "integer", "description": "Highest consecutive win streak achieved." },
+        "tttWins": { "type": "integer", "description": "Wins in Tic-Tac-Toe." },
+        "c4Wins": { "type": "integer", "description": "Wins in Connect Four." },
+        "gomokuWins": { "type": "integer", "description": "Wins in Gomoku 9x9." },
+        "lastRecordId": {
+          "type": "string",
+          "description": "Most recent verified matchRecord ID applied to these stats, or null before first match.",
+          "maxLength": 140
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp of profile creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last update." }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "wins",
+        "losses",
+        "draws",
+        "gamesPlayed",
+        "points",
+        "currentStreak",
+        "bestStreak",
+        "tttWins",
+        "c4Wins",
+        "gomokuWins",
+        "lastRecordId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Immutable verified match record saved per player per completed room.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "description": "Room ID of the completed match.",
+          "minLength": 6,
+          "maxLength": 6,
+          "pattern": "^[A-Z0-9]{6}$"
+        },
+        "playerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the player who owns this record.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "opponentName": {
+          "type": "string",
+          "description": "Sanitized display name of the opponent.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "gameType": {
+          "type": "string",
+          "description": "Game type played.",
+          "enum": ["tictactoe", "connect4", "gomoku"]
+        },
+        "result": {
+          "type": "string",
+          "description": "Player result in the match.",
+          "enum": ["win", "loss", "draw"]
+        },
+        "pointsEarned": { "type": "integer", "description": "Points earned (30 win, 10 draw, 0 loss)." },
+        "moveCount": { "type": "integer", "description": "Total moves played in the match." },
+        "playedAt": { "type": "string", "format": "date-time", "description": "Server timestamp when saved." }
+      },
+      "required": [
+        "roomId",
+        "playerUid",
+        "opponentName",
+        "gameType",
+        "result",
+        "pointsEarned",
+        "moveCount",
+        "playedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/GameRoom" },
+      "description": "Public and private multiplayer game rooms synced in real time."
+    },
+    "/rooms/{roomId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/RoomMessage" },
+      "description": "Live chat messages and rematch invites restricted to room participants."
+    },
+    "/leaderboard/{uid}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Publicly readable (authenticated) player leaderboard stats without PII."
+    },
+    "/matchRecords/{recordId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Immutable per-player match history verified against completed rooms."
+    }
+  }
+}

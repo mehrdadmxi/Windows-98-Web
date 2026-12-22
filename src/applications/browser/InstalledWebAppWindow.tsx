@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { WindowInstance } from '../../types/os';
 import { useOSStore } from '../../state/useOSStore';
 import { Win98Icon } from '../../components/icons/Win98Icons';
@@ -53,6 +53,17 @@ export const InstalledWebAppWindow: React.FC<{ win: WindowInstance }> = ({ win }
   const [frameLoading, setFrameLoading] = useState(true);
   const [iconFailed, setIconFailed] = useState(false);
   const [confirmUninstall, setConfirmUninstall] = useState(false);
+  const frameRef = useRef<HTMLIFrameElement | null>(null);
+
+  const toggleFullscreen = () => {
+    const el = frameRef.current;
+    if (!el) return;
+    if (document.fullscreenElement) {
+      void document.exitFullscreen?.();
+    } else if (typeof el.requestFullscreen === 'function') {
+      void el.requestFullscreen().catch(() => {});
+    }
+  };
 
   useEffect(() => {
     const sync = () => {
@@ -171,14 +182,24 @@ export const InstalledWebAppWindow: React.FC<{ win: WindowInstance }> = ({ win }
         <div className="flex-1" />
 
         {app.openMode === 'window' && (
-          <button
-            type="button"
-            className="win98-btn px-2 py-0.5 text-[11px]"
-            onClick={() => setReloadKey((k) => k + 1)}
-            title="Reload web app"
-          >
-            ↻ Reload
-          </button>
+          <>
+            <button
+              type="button"
+              className="win98-btn px-2 py-0.5 text-[11px]"
+              onClick={() => setReloadKey((k) => k + 1)}
+              title="Reload web app"
+            >
+              ↻ Reload
+            </button>
+            <button
+              type="button"
+              className="win98-btn px-2 py-0.5 text-[11px]"
+              onClick={toggleFullscreen}
+              title="Toggle fullscreen"
+            >
+              ⛶ Fullscreen
+            </button>
+          </>
         )}
 
         <a
@@ -289,12 +310,13 @@ export const InstalledWebAppWindow: React.FC<{ win: WindowInstance }> = ({ win }
             </a>
           </div>
           <iframe
+            ref={frameRef}
             key={`${app.id}-${reloadKey}`}
             src={safeUrl}
             title={app.name}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock"
             referrerPolicy="no-referrer"
-            allow="fullscreen; clipboard-read; clipboard-write"
+            allow="fullscreen; autoplay; gamepad; pointer-lock; accelerometer; gyroscope; clipboard-read; clipboard-write"
             onLoad={() => setFrameLoading(false)}
             className="flex-1 w-full border-0 bg-white"
           />

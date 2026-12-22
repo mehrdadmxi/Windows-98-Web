@@ -827,6 +827,20 @@ export const Win98Icon: React.FC<Win98IconProps> = ({ name, size = 32, className
         </svg>
       );
 
+    case 'online-arcade':
+      return (
+        <svg {...props} shapeRendering="geometricPrecision">
+          <circle cx="15" cy="14" r="10.5" fill="#2563eb" stroke="#000" strokeWidth="1.2" />
+          <ellipse cx="15" cy="14" rx="5" ry="10.2" fill="none" stroke="#bfdbfe" strokeWidth="1" />
+          <line x1="4.8" y1="14" x2="25.2" y2="14" stroke="#bfdbfe" strokeWidth="1" />
+          <path d="M7.5 8.5 H22.5 M7.5 19.5 H22.5" stroke="#93c5fd" strokeWidth="0.9" />
+          <rect x="13" y="17" width="16" height="11" rx="4" fill="#e5e7eb" stroke="#000" strokeWidth="1.1" />
+          <path d="M17.5 20.5 V24.5 M15.5 22.5 H19.5" stroke="#111" strokeWidth="1.5" />
+          <circle cx="23.5" cy="21.5" r="1.2" fill="#dc2626" />
+          <circle cx="25.8" cy="23.5" r="1.2" fill="#16a34a" />
+        </svg>
+      );
+
     case 'file-unknown':
     default:
       return (

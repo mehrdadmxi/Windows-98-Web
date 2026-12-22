@@ -27,6 +27,7 @@ export type AppId =
   | 'web-app'
   | 'winamp'
   | 'games-folder'
+  | 'online-arcade'
   | 'spider-solitaire'
   | 'snake'
   | 'tetris'
@@ -48,6 +49,7 @@ export interface WindowLaunchParams {
   mode?: string;
   webAppId?: string;
   webAppIconUrl?: string;
+  roomCode?: string;
 }
 
 export interface WindowInstance {
@@ -138,6 +140,7 @@ export type IconName =
   | 'cloud-drive'
   | 'winamp'
   | 'games-folder'
+  | 'online-arcade'
   | 'spider'
   | 'snake'
   | 'tetris'

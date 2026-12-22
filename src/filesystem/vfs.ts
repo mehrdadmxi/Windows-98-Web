@@ -280,6 +280,7 @@ DOS=HIGH,UMB`,
       updatedAt: now - 86400000 * 20,
     },
     // Games shortcuts in C:\Games
+    { id: 'file-game-online', name: 'OnlineArcade.exe', parentId: 'dir-games', type: 'file', icon: 'online-arcade', appId: 'online-arcade', size: 114688, createdAt: now, updatedAt: now },
     { id: 'file-game-mine', name: 'Minesweeper.exe', parentId: 'dir-games', type: 'file', icon: 'minesweeper', appId: 'minesweeper', size: 28672, createdAt: now, updatedAt: now },
     { id: 'file-game-sol', name: 'Solitaire.exe', parentId: 'dir-games', type: 'file', icon: 'solitaire', appId: 'solitaire', size: 51200, createdAt: now, updatedAt: now },
     { id: 'file-game-spider', name: 'SpiderSolitaire.exe', parentId: 'dir-games', type: 'file', icon: 'spider', appId: 'spider-solitaire', size: 65536, createdAt: now, updatedAt: now },

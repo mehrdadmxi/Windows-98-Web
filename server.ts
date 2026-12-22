@@ -6,6 +6,13 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
+import {
+  fetchWithSafeRedirects,
+  parseHtmlToReader,
+  readTextLimited,
+  runLiveWebSearch,
+  validatePublicHttpUrl,
+} from './functions/api/web/_utils.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -677,6 +684,104 @@ async function startServer() {
         embeddable: true,
         reachable: false,
       });
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  // Safe In-Site Reader View (returns structured plain text JSON, zero raw HTML)
+  app.get('/api/web/reader', async (req: Request, res: Response) => {
+    const rawTarget = typeof req.query.url === 'string' ? req.query.url.trim() : '';
+    const validated = validatePublicHttpUrl(rawTarget);
+    if (!validated) {
+      res.status(400).json({ error: 'Only public http:// and https:// URLs are supported.' });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7500);
+    try {
+      const fetched = await fetchWithSafeRedirects(
+        validated,
+        'text/html,application/xhtml+xml;q=0.9,*/*;q=0.5',
+        controller.signal
+      );
+      if (!fetched) {
+        res.status(502).json({ error: 'Could not reach this website safely.' });
+        return;
+      }
+
+      const { res: upstream, finalUrl } = fetched;
+      const ct = (upstream.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('text/html') && !ct.includes('application/xhtml') && !ct.includes('text/plain') && ct) {
+        res.json({
+          url: finalUrl.toString(),
+          domain: finalUrl.hostname.replace(/^www\./i, ''),
+          title: finalUrl.hostname.replace(/^www\./i, ''),
+          siteName: finalUrl.hostname.replace(/^www\./i, ''),
+          description: `This resource returned content type: ${ct}.`,
+          iconUrl: `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(finalUrl.hostname)}`,
+          heroImage: '',
+          embeddable: true,
+          reachable: upstream.ok,
+          statusCode: upstream.status,
+          dir: 'ltr',
+          blocks: [{ type: 'p', text: `Preview mode supports web pages (HTML/text). This URL returned ${ct}.` }],
+          links: [],
+          images: [],
+        });
+        return;
+      }
+
+      const body = await readTextLimited(upstream, 524288);
+      if (ct.includes('text/plain')) {
+        res.json({
+          url: finalUrl.toString(),
+          domain: finalUrl.hostname.replace(/^www\./i, ''),
+          title: finalUrl.hostname.replace(/^www\./i, ''),
+          siteName: finalUrl.hostname.replace(/^www\./i, ''),
+          description: '',
+          iconUrl: `https://www.google.com/s2/favicons?sz=64&domain=${encodeURIComponent(finalUrl.hostname)}`,
+          heroImage: '',
+          embeddable: true,
+          reachable: upstream.ok,
+          statusCode: upstream.status,
+          dir: /[\u0600-\u06FF]/.test(body.slice(0, 400)) ? 'rtl' : 'ltr',
+          blocks: body
+            .split(/\n{2,}/)
+            .slice(0, 80)
+            .map((p) => ({ type: 'p' as const, text: p.trim().slice(0, 1800) }))
+            .filter((b) => b.text.length > 0),
+          links: [],
+          images: [],
+        });
+        return;
+      }
+
+      const payload = parseHtmlToReader(body, finalUrl, upstream.headers, upstream.status);
+      res.json(payload);
+    } catch {
+      res.status(502).json({ error: 'Timed out or failed while loading this page.' });
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  // Live Web Search (DuckDuckGo organic HTML + Wikipedia FA/EN OpenSearch fallback)
+  app.get('/api/web/search', async (req: Request, res: Response) => {
+    const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 160) : '';
+    if (!query) {
+      res.json({ query: '', results: [] });
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 7500);
+    try {
+      const results = await runLiveWebSearch(query, controller.signal);
+      res.json({ query, results });
+    } catch {
+      res.status(502).json({ query, results: [], error: 'Search temporarily unavailable.' });
     } finally {
       clearTimeout(timer);
     }

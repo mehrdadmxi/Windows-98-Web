@@ -41,6 +41,22 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Open Online Multiplayer Arcade automatically when a friend opens an invite link (?room=CODE)
+  useEffect(() => {
+    if (bootPhase !== 'desktop' || typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    const rawCode = params.get('room');
+    if (!rawCode) return;
+    const normalized = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (normalized.length === 6) {
+      useOSStore.getState().openApp('online-arcade', { roomCode: normalized });
+    }
+    params.delete('room');
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`;
+    window.history.replaceState({}, '', nextUrl);
+  }, [bootPhase]);
+
   // Initialize IndexedDB Virtual File System & Custom Icon Pack
   useEffect(() => {
     let active = true;

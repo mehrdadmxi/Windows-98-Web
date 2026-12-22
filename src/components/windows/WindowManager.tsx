@@ -35,6 +35,7 @@ const SnakeApp = lazy(() => import('../../games/snake/SnakeApp'));
 const TetrisApp = lazy(() => import('../../games/tetris/TetrisApp'));
 const WinampApp = lazy(() => import('../../applications/winamp/WinampApp'));
 const GamesFolderApp = lazy(() => import('../../applications/games-folder/GamesFolderApp'));
+const OnlineArcadeApp = lazy(() => import('../../games/online/OnlineArcadeApp'));
 const StickyNotesApp = lazy(() => import('../../applications/sticky-notes/StickyNotesApp'));
 const TaskManagerApp = lazy(() => import('../../applications/task-manager/TaskManagerApp'));
 const BuggyProgramApp = lazy(() => import('../../applications/buggy-program/BuggyProgramApp'));
@@ -105,6 +106,8 @@ function renderApp(win: WindowInstance) {
       return <WinampApp win={win} />;
     case 'games-folder':
       return <GamesFolderApp win={win} />;
+    case 'online-arcade':
+      return <OnlineArcadeApp win={win} />;
     case 'sticky-notes':
       return <StickyNotesApp win={win} />;
     case 'task-manager':

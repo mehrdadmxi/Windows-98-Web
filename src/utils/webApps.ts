@@ -210,13 +210,26 @@ export const WEB_APP_CATALOG: CatalogWebApp[] = [
   catApp('Internet Archive', 'https://archive.org/', 'Learning & Science', 'Digital library of books, software, and retro web.', 'window'),
 
   // Games & Retro
+  catApp('Bloxd.io', 'https://bloxd.io/', 'Games & Retro', 'Voxel multiplayer parkour, bedwars, and survival.', 'window'),
+  catApp('Krunker.io', 'https://krunker.io/', 'Games & Retro', 'Fast-paced 3D online multiplayer FPS.', 'window'),
+  catApp('Shell Shockers', 'https://shellshock.io/', 'Games & Retro', 'Online multiplayer 3D egg shooter.', 'window'),
+  catApp('Slither.io', 'https://slither.io/', 'Games & Retro', 'Classic multiplayer glowing snake battle.', 'window'),
+  catApp('Diep.io', 'https://diep.io/', 'Games & Retro', 'Multiplayer tank arena shooter.', 'window'),
+  catApp('Smash Karts', 'https://smashkarts.io/', 'Games & Retro', '3D multiplayer kart combat arena.', 'window'),
+  catApp('Minecraft Classic', 'https://classic.minecraft.net/', 'Games & Retro', 'Original 2009 Minecraft sandbox in-window.', 'window'),
+  catApp('Skribbl.io', 'https://skribbl.io/', 'Games & Retro', 'Free multiplayer drawing and guessing game.', 'window'),
+  catApp('2048', 'https://gabrielecirulli.github.io/2048/', 'Games & Retro', 'Original sliding number merge puzzle.', 'window'),
+  catApp('Chrome Dino', 'https://chromedino.com/', 'Games & Retro', 'Endless T-Rex desert runner.', 'window'),
+  catApp('Pac-Man Classic', 'https://macek.github.io/google_pacman/', 'Games & Retro', 'Iconic retro arcade maze chase.', 'window'),
+  catApp('DOOM (1993)', 'https://archive.org/embed/msdos_DOOM_1993', 'Games & Retro', 'Classic DOS FPS playable in-window.', 'window'),
+  catApp('Quake (1996)', 'https://archive.org/embed/msdos_Quake_1996', 'Games & Retro', 'Classic DOS 3D shooter playable in-window.', 'window'),
+  catApp('Prince of Persia', 'https://archive.org/embed/msdos_Prince_of_Persia_1990', 'Games & Retro', 'Original 1990 DOS platformer in-window.', 'window'),
   catApp('Lichess', 'https://lichess.org/', 'Games & Retro', 'Free open-source online chess platform.', 'external'),
   catApp('Chess.com', 'https://www.chess.com/', 'Games & Retro', 'Play chess, puzzles, and lessons online.', 'external'),
   catApp('DOS.Zone', 'https://dos.zone/', 'Games & Retro', 'Play classic DOS games right in the browser.', 'external'),
   catApp('ClassicReload', 'https://classicreload.com/', 'Games & Retro', 'Retro PC and console games archive.', 'external'),
-  catApp('Skribbl.io', 'https://skribbl.io/', 'Games & Retro', 'Free multiplayer drawing and guessing game.', 'window'),
   catApp('Gartic Phone', 'https://garticphone.com/', 'Games & Retro', 'Hilarious online telephone drawing game.', 'external'),
-  catApp('Slow Roads', 'https://slowroads.io/', 'Games & Retro', 'Endless zen driving game in WebGL.', 'window'),
+  catApp('Slow Roads', 'https://slowroads.io/', 'Games & Retro', 'Endless zen driving game in WebGL.', 'external'),
 
   // Utilities & Security
   catApp('CyberChef', 'https://gchq.github.io/CyberChef/', 'Utilities & Security', 'Swiss Army knife for encoding, crypto, and data.', 'window'),

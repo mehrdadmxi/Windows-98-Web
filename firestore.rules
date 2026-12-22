@@ -1,0 +1,419 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Global Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 140 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidRoomId(id) {
+      return id is string && id.size() == 6 && id.matches('^[A-Z0-9]{6}$');
+    }
+
+    function isValidName(val) {
+      return val is string && val.size() >= 1 && val.size() <= 40;
+    }
+
+    function isValidGameType(gt) {
+      return gt == 'tictactoe' || gt == 'connect4' || gt == 'gomoku';
+    }
+
+    function expectedBoardSize(gt) {
+      return gt == 'tictactoe' ? 9 : (gt == 'connect4' ? 42 : 81);
+    }
+
+    function isValidRoom(data) {
+      return data.keys().hasAll([
+          'roomId', 'name', 'gameType', 'isPrivate', 'status',
+          'hostUid', 'hostName', 'guestUid', 'guestName',
+          'currentTurnUid', 'board', 'lastMoveIndex', 'moveCount',
+          'winnerUid', 'outcome', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId', 'name', 'gameType', 'isPrivate', 'status',
+          'hostUid', 'hostName', 'guestUid', 'guestName',
+          'currentTurnUid', 'board', 'lastMoveIndex', 'moveCount',
+          'winnerUid', 'outcome', 'createdAt', 'updatedAt'
+        ])
+        && isValidRoomId(data.roomId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 50
+        && isValidGameType(data.gameType)
+        && data.isPrivate is bool
+        && (data.status == 'waiting' || data.status == 'playing' || data.status == 'finished')
+        && isValidId(data.hostUid)
+        && isValidName(data.hostName)
+        && (data.guestUid == null || isValidId(data.guestUid))
+        && (data.guestName == null || isValidName(data.guestName))
+        && (data.currentTurnUid == null || data.currentTurnUid == data.hostUid || data.currentTurnUid == data.guestUid)
+        && data.board is list
+        && data.board.size() == expectedBoardSize(data.gameType)
+        && data.board[0] is int
+        && data.lastMoveIndex is int && data.lastMoveIndex >= -1 && data.lastMoveIndex < expectedBoardSize(data.gameType)
+        && data.moveCount is int && data.moveCount >= 0 && data.moveCount <= expectedBoardSize(data.gameType)
+        && (data.winnerUid == null || data.winnerUid == data.hostUid || data.winnerUid == data.guestUid)
+        && (data.outcome == 'none' || data.outcome == 'host_win' || data.outcome == 'guest_win' || data.outcome == 'draw')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMessage(data) {
+      return data.keys().hasAll([
+          'senderUid', 'senderName', 'text', 'kind', 'rematchCode', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'senderUid', 'senderName', 'text', 'kind', 'rematchCode', 'createdAt'
+        ])
+        && isValidId(data.senderUid)
+        && isValidName(data.senderName)
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 300
+        && (data.kind == 'chat' || data.kind == 'rematch')
+        && (
+          (data.kind == 'chat' && data.rematchCode == null)
+          || (data.kind == 'rematch' && isValidRoomId(data.rematchCode))
+        )
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'wins', 'losses', 'draws', 'gamesPlayed',
+          'points', 'currentStreak', 'bestStreak',
+          'tttWins', 'c4Wins', 'gomokuWins', 'lastRecordId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'wins', 'losses', 'draws', 'gamesPlayed',
+          'points', 'currentStreak', 'bestStreak',
+          'tttWins', 'c4Wins', 'gomokuWins', 'lastRecordId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && isValidName(data.displayName)
+        && data.wins is int && data.wins >= 0 && data.wins <= 100000
+        && data.losses is int && data.losses >= 0 && data.losses <= 100000
+        && data.draws is int && data.draws >= 0 && data.draws <= 100000
+        && data.gamesPlayed is int && data.gamesPlayed == data.wins + data.losses + data.draws
+        && data.points is int && data.points == (data.wins * 30) + (data.draws * 10)
+        && data.currentStreak is int && data.currentStreak >= 0 && data.currentStreak <= data.wins
+        && data.bestStreak is int && data.bestStreak >= data.currentStreak && data.bestStreak <= data.wins
+        && data.tttWins is int && data.tttWins >= 0 && data.tttWins <= data.wins
+        && data.c4Wins is int && data.c4Wins >= 0 && data.c4Wins <= data.wins
+        && data.gomokuWins is int && data.gomokuWins >= 0 && data.gomokuWins <= data.wins
+        && (data.tttWins + data.c4Wins + data.gomokuWins) <= data.wins
+        && (data.lastRecordId == null || isValidId(data.lastRecordId))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMatchRecord(data) {
+      return data.keys().hasAll([
+          'roomId', 'playerUid', 'opponentName', 'gameType',
+          'result', 'pointsEarned', 'moveCount', 'playedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId', 'playerUid', 'opponentName', 'gameType',
+          'result', 'pointsEarned', 'moveCount', 'playedAt'
+        ])
+        && isValidRoomId(data.roomId)
+        && isValidId(data.playerUid)
+        && isValidName(data.opponentName)
+        && isValidGameType(data.gameType)
+        && (
+          (data.result == 'win' && data.pointsEarned == 30)
+          || (data.result == 'draw' && data.pointsEarned == 10)
+          || (data.result == 'loss' && data.pointsEarned == 0)
+        )
+        && data.moveCount is int && data.moveCount >= 0 && data.moveCount <= expectedBoardSize(data.gameType)
+        && data.playedAt is timestamp;
+    }
+
+    function isRoomParticipant(roomId) {
+      return exists(/databases/$(database)/documents/rooms/$(roomId))
+        && (
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.hostUid == request.auth.uid
+          || get(/databases/$(database)/documents/rooms/$(roomId)).data.guestUid == request.auth.uid
+        );
+    }
+
+    function isVerifiedFinishedMatchResult(data) {
+      let roomPath = /databases/$(database)/documents/rooms/$(data.roomId);
+      return exists(roomPath)
+        && get(roomPath).data.status == 'finished'
+        && get(roomPath).data.guestUid != null
+        && (get(roomPath).data.hostUid == request.auth.uid || get(roomPath).data.guestUid == request.auth.uid)
+        && get(roomPath).data.gameType == data.gameType
+        && get(roomPath).data.moveCount == data.moveCount
+        && (
+          (data.result == 'draw' && get(roomPath).data.outcome == 'draw')
+          || (
+            data.result == 'win'
+            && get(roomPath).data.winnerUid == request.auth.uid
+            && (
+              (get(roomPath).data.hostUid == request.auth.uid && get(roomPath).data.outcome == 'host_win')
+              || (get(roomPath).data.guestUid == request.auth.uid && get(roomPath).data.outcome == 'guest_win')
+            )
+          )
+          || (
+            data.result == 'loss'
+            && get(roomPath).data.winnerUid != null
+            && get(roomPath).data.winnerUid != request.auth.uid
+            && (
+              (get(roomPath).data.hostUid == request.auth.uid && get(roomPath).data.outcome == 'guest_win')
+              || (get(roomPath).data.guestUid == request.auth.uid && get(roomPath).data.outcome == 'host_win')
+            )
+          )
+        );
+    }
+
+    function isAtomicMatchRecordUpdate(prev, next) {
+      let recPath = /databases/$(database)/documents/matchRecords/$(next.lastRecordId);
+      let rec = getAfter(recPath).data;
+      return next.lastRecordId != null
+        && next.lastRecordId != prev.lastRecordId
+        && !exists(recPath)
+        && existsAfter(recPath)
+        && rec.playerUid == request.auth.uid
+        && next.gamesPlayed == prev.gamesPlayed + 1
+        && (
+          (
+            rec.result == 'win'
+            && next.wins == prev.wins + 1
+            && next.losses == prev.losses
+            && next.draws == prev.draws
+            && next.currentStreak == prev.currentStreak + 1
+            && next.bestStreak == (next.currentStreak > prev.bestStreak ? next.currentStreak : prev.bestStreak)
+            && (
+              (rec.gameType == 'tictactoe' && next.tttWins == prev.tttWins + 1 && next.c4Wins == prev.c4Wins && next.gomokuWins == prev.gomokuWins)
+              || (rec.gameType == 'connect4' && next.c4Wins == prev.c4Wins + 1 && next.tttWins == prev.tttWins && next.gomokuWins == prev.gomokuWins)
+              || (rec.gameType == 'gomoku' && next.gomokuWins == prev.gomokuWins + 1 && next.tttWins == prev.tttWins && next.c4Wins == prev.c4Wins)
+            )
+          )
+          || (
+            rec.result == 'draw'
+            && next.wins == prev.wins
+            && next.losses == prev.losses
+            && next.draws == prev.draws + 1
+            && next.currentStreak == 0
+            && next.bestStreak == prev.bestStreak
+            && next.tttWins == prev.tttWins
+            && next.c4Wins == prev.c4Wins
+            && next.gomokuWins == prev.gomokuWins
+          )
+          || (
+            rec.result == 'loss'
+            && next.wins == prev.wins
+            && next.losses == prev.losses + 1
+            && next.draws == prev.draws
+            && next.currentStreak == 0
+            && next.bestStreak == prev.bestStreak
+            && next.tttWins == prev.tttWins
+            && next.c4Wins == prev.c4Wins
+            && next.gomokuWins == prev.gomokuWins
+          )
+        );
+    }
+
+    // --- Collection: /rooms/{roomId} ---
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidRoomId(roomId);
+      allow list: if isSignedIn() && resource.data.isPrivate == false;
+
+      allow create: if isVerifiedEmail()
+        && isValidRoomId(roomId)
+        && isValidRoom(incoming())
+        && incoming().roomId == roomId
+        && incoming().hostUid == request.auth.uid
+        && incoming().guestUid == null
+        && incoming().guestName == null
+        && incoming().currentTurnUid == null
+        && incoming().status == 'waiting'
+        && incoming().outcome == 'none'
+        && incoming().winnerUid == null
+        && incoming().moveCount == 0
+        && incoming().lastMoveIndex == -1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedEmail()
+        && isValidRoomId(roomId)
+        && isValidRoom(incoming())
+        && existing().status != 'finished'
+        && incoming().roomId == existing().roomId
+        && incoming().hostUid == existing().hostUid
+        && incoming().gameType == existing().gameType
+        && incoming().isPrivate == existing().isPrivate
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Guest joins a waiting room
+          (
+            existing().status == 'waiting'
+            && existing().guestUid == null
+            && request.auth.uid != existing().hostUid
+            && incoming().guestUid == request.auth.uid
+            && incoming().guestName != null
+            && incoming().status == 'playing'
+            && incoming().currentTurnUid == existing().hostUid
+            && incoming().diff(existing()).affectedKeys().hasOnly(['guestUid', 'guestName', 'status', 'currentTurnUid', 'updatedAt'])
+          )
+          // Action 2: Current player submits a move
+          || (
+            existing().status == 'playing'
+            && existing().guestUid != null
+            && existing().currentTurnUid == request.auth.uid
+            && (request.auth.uid == existing().hostUid || request.auth.uid == existing().guestUid)
+            && incoming().moveCount == existing().moveCount + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly(['board', 'lastMoveIndex', 'moveCount', 'currentTurnUid', 'status', 'winnerUid', 'outcome', 'updatedAt'])
+            && (
+              (
+                incoming().status == 'playing'
+                && incoming().outcome == 'none'
+                && incoming().winnerUid == null
+                && incoming().currentTurnUid != request.auth.uid
+                && (incoming().currentTurnUid == existing().hostUid || incoming().currentTurnUid == existing().guestUid)
+              )
+              || (
+                incoming().status == 'finished'
+                && (
+                  (incoming().outcome == 'draw' && incoming().winnerUid == null)
+                  || (incoming().outcome == 'host_win' && incoming().winnerUid == existing().hostUid)
+                  || (incoming().outcome == 'guest_win' && incoming().winnerUid == existing().guestUid)
+                )
+              )
+            )
+          )
+          // Action 3: Host cancels waiting room
+          || (
+            existing().status == 'waiting'
+            && request.auth.uid == existing().hostUid
+            && incoming().status == 'finished'
+            && incoming().outcome == 'draw'
+            && incoming().winnerUid == null
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'outcome', 'winnerUid', 'updatedAt'])
+          )
+          // Action 4: Active participant forfeits playing room
+          || (
+            existing().status == 'playing'
+            && existing().guestUid != null
+            && (request.auth.uid == existing().hostUid || request.auth.uid == existing().guestUid)
+            && incoming().status == 'finished'
+            && (
+              (request.auth.uid == existing().hostUid && incoming().outcome == 'guest_win' && incoming().winnerUid == existing().guestUid)
+              || (request.auth.uid == existing().guestUid && incoming().outcome == 'host_win' && incoming().winnerUid == existing().hostUid)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'outcome', 'winnerUid', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+
+      // --- Subcollection: /rooms/{roomId}/messages/{messageId} ---
+      match /messages/{messageId} {
+        allow get: if isSignedIn()
+          && isValidRoomId(roomId)
+          && isValidId(messageId)
+          && isRoomParticipant(roomId);
+        allow list: if isSignedIn()
+          && isRoomParticipant(roomId);
+
+        allow create: if isVerifiedEmail()
+          && isValidRoomId(roomId)
+          && isValidId(messageId)
+          && isValidMessage(incoming())
+          && incoming().senderUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && isRoomParticipant(roomId);
+
+        allow update: if false;
+        allow delete: if false;
+      }
+    }
+
+    // --- Collection: /leaderboard/{uid} ---
+    match /leaderboard/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if isSignedIn() && resource.data.points >= 0;
+
+      allow create: if isVerifiedEmail()
+        && isValidId(uid)
+        && uid == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().wins == 0
+        && incoming().losses == 0
+        && incoming().draws == 0
+        && incoming().gamesPlayed == 0
+        && incoming().points == 0
+        && incoming().currentStreak == 0
+        && incoming().bestStreak == 0
+        && incoming().tttWins == 0
+        && incoming().c4Wins == 0
+        && incoming().gomokuWins == 0
+        && incoming().lastRecordId == null;
+
+      allow update: if isVerifiedEmail()
+        && isValidId(uid)
+        && uid == request.auth.uid
+        && isValidLeaderboardEntry(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update display name only
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+          // Action 2: Atomically record a newly verified matchRecord
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'wins', 'losses', 'draws', 'gamesPlayed',
+              'points', 'currentStreak', 'bestStreak',
+              'tttWins', 'c4Wins', 'gomokuWins', 'lastRecordId', 'updatedAt'
+            ])
+            && isAtomicMatchRecordUpdate(existing(), incoming())
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // --- Collection: /matchRecords/{recordId} ---
+    match /matchRecords/{recordId} {
+      allow get: if isSignedIn()
+        && isValidId(recordId)
+        && existing().playerUid == request.auth.uid;
+      allow list: if isSignedIn()
+        && resource.data.playerUid == request.auth.uid;
+
+      allow create: if isVerifiedEmail()
+        && isValidId(recordId)
+        && isValidMatchRecord(incoming())
+        && incoming().playerUid == request.auth.uid
+        && recordId == incoming().roomId + '_' + request.auth.uid
+        && incoming().playedAt == request.time
+        && isVerifiedFinishedMatchResult(incoming());
+
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
