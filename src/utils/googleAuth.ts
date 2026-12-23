@@ -182,7 +182,7 @@ export async function diagnoseGoogleAuthIssue(): Promise<AuthDiagnosticResult> {
 
 let gisScriptPromise: Promise<void> | null = null;
 
-function loadGisScript(): Promise<void> {
+export function loadGisScript(): Promise<void> {
   if (typeof window === 'undefined') {
     return Promise.reject(new Error('Google Sign-In requires a browser environment.'));
   }

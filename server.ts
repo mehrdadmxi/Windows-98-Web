@@ -8,9 +8,11 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI } from '@google/genai';
 import {
   fetchWithSafeRedirects,
+  getCachedReader,
   parseHtmlToReader,
   readTextLimited,
   runLiveWebSearch,
+  setCachedReader,
   validatePublicHttpUrl,
 } from './functions/api/web/_utils.ts';
 
@@ -665,6 +667,9 @@ async function startServer() {
         }
       }
 
+      if (resp.ok) {
+        res.set('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400');
+      }
       res.json({
         url: finalUrl.toString(),
         title: title.slice(0, 64),
@@ -698,8 +703,16 @@ async function startServer() {
       return;
     }
 
+    const cacheKey = validated.toString();
+    const cached = getCachedReader(cacheKey);
+    if (cached) {
+      res.set('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1200');
+      res.json(cached);
+      return;
+    }
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7500);
+    const timer = setTimeout(() => controller.abort(), 6500);
     try {
       const fetched = await fetchWithSafeRedirects(
         validated,
@@ -714,6 +727,7 @@ async function startServer() {
       const { res: upstream, finalUrl } = fetched;
       const ct = (upstream.headers.get('content-type') || '').toLowerCase();
       if (!ct.includes('text/html') && !ct.includes('application/xhtml') && !ct.includes('text/plain') && ct) {
+        res.set('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1200');
         res.json({
           url: finalUrl.toString(),
           domain: finalUrl.hostname.replace(/^www\./i, ''),
@@ -735,7 +749,7 @@ async function startServer() {
 
       const body = await readTextLimited(upstream, 524288);
       if (ct.includes('text/plain')) {
-        res.json({
+        const textPayload = {
           url: finalUrl.toString(),
           domain: finalUrl.hostname.replace(/^www\./i, ''),
           title: finalUrl.hostname.replace(/^www\./i, ''),
@@ -746,7 +760,7 @@ async function startServer() {
           embeddable: true,
           reachable: upstream.ok,
           statusCode: upstream.status,
-          dir: /[\u0600-\u06FF]/.test(body.slice(0, 400)) ? 'rtl' : 'ltr',
+          dir: (/[\u0600-\u06FF]/.test(body.slice(0, 400)) ? 'rtl' : 'ltr') as 'rtl' | 'ltr',
           blocks: body
             .split(/\n{2,}/)
             .slice(0, 80)
@@ -754,11 +768,21 @@ async function startServer() {
             .filter((b) => b.text.length > 0),
           links: [],
           images: [],
-        });
+        };
+        if (upstream.ok) {
+          setCachedReader(cacheKey, textPayload);
+          res.set('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1200');
+        }
+        res.json(textPayload);
         return;
       }
 
       const payload = parseHtmlToReader(body, finalUrl, upstream.headers, upstream.status);
+      if (payload.reachable) {
+        setCachedReader(cacheKey, payload);
+        setCachedReader(finalUrl.toString(), payload);
+        res.set('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1200');
+      }
       res.json(payload);
     } catch {
       res.status(502).json({ error: 'Timed out or failed while loading this page.' });
@@ -767,18 +791,22 @@ async function startServer() {
     }
   });
 
-  // Live Web Search (DuckDuckGo organic HTML + Wikipedia FA/EN OpenSearch fallback)
+  // Live Web Search (DuckDuckGo organic HTML + Wikipedia FA/EN OpenSearch in parallel + cached)
   app.get('/api/web/search', async (req: Request, res: Response) => {
     const query = typeof req.query.q === 'string' ? req.query.q.trim().slice(0, 160) : '';
     if (!query) {
+      res.set('Cache-Control', 'public, max-age=300');
       res.json({ query: '', results: [] });
       return;
     }
 
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 7500);
+    const timer = setTimeout(() => controller.abort(), 6000);
     try {
       const results = await runLiveWebSearch(query, controller.signal);
+      if (results.length > 0) {
+        res.set('Cache-Control', 'public, max-age=300, s-maxage=600, stale-while-revalidate=1200');
+      }
       res.json({ query, results });
     } catch {
       res.status(502).json({ query, results: [], error: 'Search temporarily unavailable.' });

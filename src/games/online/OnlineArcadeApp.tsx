@@ -17,9 +17,12 @@ import {
 } from 'lucide-react';
 import { WindowInstance } from '../../types/os';
 import {
+  ArcadeAuthDiagnostics,
+  arcadeDirectGoogleSignIn,
   arcadeGoogleSignIn,
   arcadeSignOut,
   auth,
+  diagnoseArcadeAuthNetwork,
   testFirestoreConnection,
 } from '../../firebase/client';
 import { soundEngine } from '../../utils/sounds';
@@ -83,8 +86,20 @@ function friendlyErrorMessage(err: unknown): string {
   if (raw.includes('Quota exceeded')) {
     return 'Daily cloud quota reached. Please try again after midnight Pacific.';
   }
-  if (raw.includes('popup-closed-by-user')) {
+  if (raw.includes('auth/network-request-failed')) {
+    return 'Network error reaching Google/Firebase Sign-In (auth/network-request-failed). Your network, VPN routing for .ir domains, or an ad-blocker may be blocking firebaseapp.com or googleapis.com.';
+  }
+  if (raw.includes('auth/popup-blocked')) {
+    return 'The sign-in popup was blocked by your browser. Please allow popups or try Direct Google Sign-In below.';
+  }
+  if (raw.includes('popup-closed-by-user') || raw.includes('gis/popup_closed')) {
     return 'Sign-in popup was closed before completing.';
+  }
+  if (raw.includes('gis/access_denied')) {
+    return 'Google Sign-In permission was denied.';
+  }
+  if (raw.includes('auth/invalid-credential') || raw.includes('INVALID_IDP_RESPONSE')) {
+    return 'Direct Google token was not accepted by Firebase Auth on this domain. Please enable VPN for firebaseapp.com / googleapis.com and use the primary Google Sign-In button.';
   }
   if (raw.includes('unauthorized-domain')) {
     return 'This domain is not authorized for Google Sign-In yet.';
@@ -106,6 +121,10 @@ export const OnlineArcadeApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [authLoading, setAuthLoading] = useState(false);
+  const [directAuthLoading, setDirectAuthLoading] = useState(false);
+  const [showDirectFallback, setShowDirectFallback] = useState(false);
+  const [authDiagnostics, setAuthDiagnostics] = useState<ArcadeAuthDiagnostics | null>(null);
+  const [diagLoading, setDiagLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState<TabId>('lobby');
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -338,17 +357,58 @@ export const OnlineArcadeApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
     return () => window.clearTimeout(id);
   }, [notice]);
 
+  const runAuthDiagnostics = useCallback(async () => {
+    setDiagLoading(true);
+    try {
+      const diag = await diagnoseArcadeAuthNetwork();
+      setAuthDiagnostics(diag);
+    } finally {
+      setDiagLoading(false);
+    }
+  }, []);
+
   const handleSignIn = async () => {
     setAuthLoading(true);
     setStatusError(null);
     try {
       await arcadeGoogleSignIn();
+      setShowDirectFallback(false);
+      setAuthDiagnostics(null);
       soundEngine.play('info');
     } catch (err) {
+      const raw = err instanceof Error ? err.message : String(err);
+      const code = (err as { code?: string })?.code || '';
       setStatusError(friendlyErrorMessage(err));
+      if (
+        code === 'auth/network-request-failed' ||
+        raw.includes('auth/network-request-failed') ||
+        code === 'auth/popup-blocked' ||
+        raw.includes('auth/popup-blocked') ||
+        raw.includes('popup-closed-by-user')
+      ) {
+        setShowDirectFallback(true);
+        void runAuthDiagnostics();
+      }
       soundEngine.play('error');
     } finally {
       setAuthLoading(false);
+    }
+  };
+
+  const handleDirectSignIn = async () => {
+    setDirectAuthLoading(true);
+    setStatusError(null);
+    try {
+      await arcadeDirectGoogleSignIn();
+      setShowDirectFallback(false);
+      setAuthDiagnostics(null);
+      soundEngine.play('info');
+    } catch (err) {
+      setStatusError(friendlyErrorMessage(err));
+      void runAuthDiagnostics();
+      soundEngine.play('error');
+    } finally {
+      setDirectAuthLoading(false);
     }
   };
 
@@ -563,9 +623,19 @@ export const OnlineArcadeApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
   }
 
   if (!user) {
+    const blockedHint =
+      authDiagnostics &&
+      (!authDiagnostics.online
+        ? 'اتصال اینترنت شما قطع است. لطفاً اینترنت را بررسی کنید.'
+        : !authDiagnostics.identityToolkitReachable || !authDiagnostics.authHandlerReachable
+          ? 'دسترسی مستقیم مرورگر به سرورهای ورود گوگل/فایربیس برقرار نشد. اگر در ایران هستید یا از VPN با قانون عبور دامنه‌های .ir استفاده می‌کنید، VPN را روشن کنید و دامنه‌های firebaseapp.com و googleapis.com را روی حالت پروکسی بگذارید (یا AdBlock را موقتاً غیرفعال کنید).'
+          : authDiagnostics.isAuthorizedDomain === false
+            ? `دامنه ${authDiagnostics.hostname} هنوز در لیست دامنه‌های مجاز Firebase اضافه نشده است.`
+            : null);
+
     return (
-      <div className="flex-1 flex flex-col items-center justify-center bg-[var(--win-face)] p-6 text-center gap-4">
-        <div className="win98-raised bg-[#f8fafc] p-5 max-w-[390px] w-full flex flex-col items-center gap-3">
+      <div className="flex-1 flex flex-col items-center justify-center bg-[var(--win-face)] p-4 sm:p-6 text-center overflow-auto">
+        <div className="win98-raised bg-[#f8fafc] p-5 max-w-[440px] w-full flex flex-col items-center gap-3">
           <Win98Icon name="online-arcade" size={48} />
           <div className="text-[16px] font-bold text-[#000080]">Windows 98 Online Arcade</div>
           <p className="text-[11px] text-[#334155] leading-relaxed">
@@ -578,18 +648,70 @@ export const OnlineArcadeApp: React.FC<{ win: WindowInstance }> = ({ win }) => {
             </div>
           )}
           {statusError && (
-            <div className="win98-sunken bg-[#fee2e2] text-[#991b1b] px-3 py-1.5 text-[11px] w-full text-left">
+            <div className="win98-sunken bg-[#fee2e2] text-[#991b1b] px-3 py-2 text-[11px] w-full text-left leading-relaxed">
               {statusError}
             </div>
           )}
-          <button
-            type="button"
-            disabled={authLoading}
-            onClick={handleSignIn}
-            className="win98-btn px-5 py-2 font-bold text-[12px] text-[#000080] cursor-pointer disabled:opacity-60"
-          >
-            {authLoading ? 'Signing in...' : 'Sign in with Google to Play Online'}
-          </button>
+          {blockedHint && (
+            <div
+              dir="rtl"
+              className="win98-sunken bg-[#fef9c3] text-[#451a03] px-3 py-2 text-[11px] w-full text-right leading-relaxed font-sans"
+            >
+              {blockedHint}
+            </div>
+          )}
+          {authDiagnostics && (
+            <div className="w-full border border-[#cbd5e1] bg-white p-2 text-[10.5px] text-left space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#475569]">Google Auth API (identitytoolkit)</span>
+                <span className={authDiagnostics.identityToolkitReachable ? 'text-[#15803d] font-bold' : 'text-[#b91c1c] font-bold'}>
+                  {authDiagnostics.identityToolkitReachable ? '✓ OK' : '✕ Blocked'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#475569]">Firebase Handler (firebaseapp.com)</span>
+                <span className={authDiagnostics.authHandlerReachable ? 'text-[#15803d] font-bold' : 'text-[#b91c1c] font-bold'}>
+                  {authDiagnostics.authHandlerReachable ? '✓ OK' : '✕ Blocked'}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#475569]">Google Sign-In Script (accounts.google)</span>
+                <span className={authDiagnostics.gsiReachable ? 'text-[#15803d] font-bold' : 'text-[#b91c1c] font-bold'}>
+                  {authDiagnostics.gsiReachable ? '✓ OK' : '✕ Blocked'}
+                </span>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-col gap-2 w-full items-center pt-0.5">
+            <button
+              type="button"
+              disabled={authLoading || directAuthLoading}
+              onClick={handleSignIn}
+              className="win98-btn px-5 py-2 font-bold text-[12px] text-[#000080] cursor-pointer disabled:opacity-60 w-full max-w-[290px]"
+            >
+              {authLoading ? 'Signing in...' : 'Sign in with Google to Play Online'}
+            </button>
+            {showDirectFallback && (
+              <div className="flex flex-wrap gap-2 justify-center w-full">
+                <button
+                  type="button"
+                  disabled={authLoading || directAuthLoading}
+                  onClick={handleDirectSignIn}
+                  className="win98-btn px-3 py-1.5 font-bold text-[11px] text-[#15803d] cursor-pointer disabled:opacity-60"
+                >
+                  {directAuthLoading ? 'Connecting...' : 'Direct Google Sign-In (Bypass Popup)'}
+                </button>
+                <button
+                  type="button"
+                  disabled={diagLoading}
+                  onClick={() => void runAuthDiagnostics()}
+                  className="win98-btn px-3 py-1.5 text-[11px] cursor-pointer disabled:opacity-60"
+                >
+                  {diagLoading ? 'Checking...' : 'Check Connection'}
+                </button>
+              </div>
+            )}
+          </div>
           <div className="text-[10px] text-[#64748b]">
             Uses your Google account ID only. No Drive access is requested here.
           </div>

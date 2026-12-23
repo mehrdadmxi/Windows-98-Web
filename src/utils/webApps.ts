@@ -469,7 +469,120 @@ export function saveBrowserHistory(urls: string[]): void {
   }
 }
 
-export async function fetchSiteMetadata(rawUrl: string): Promise<SiteMetadata> {
+const SITE_META_CACHE_KEY = 'win98_site_meta_cache_v1';
+const SITE_META_TTL_OK_MS = 30 * 60 * 1000;
+const SITE_META_TTL_FAIL_MS = 5 * 60 * 1000;
+const SITE_META_MAX = 120;
+const PRECONNECT_MAX = 24;
+
+interface CachedSiteMeta {
+  data: SiteMetadata;
+  expiresAt: number;
+}
+
+const siteMetaMemCache = new Map<string, CachedSiteMeta>();
+const siteMetaInFlight = new Map<string, Promise<SiteMetadata>>();
+const preconnectedOrigins = new Set<string>();
+let siteMetaHydrated = false;
+
+function hydrateSiteMetaCache(): void {
+  if (siteMetaHydrated || typeof sessionStorage === 'undefined') return;
+  siteMetaHydrated = true;
+  try {
+    const raw = sessionStorage.getItem(SITE_META_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, CachedSiteMeta>;
+    const now = Date.now();
+    for (const [k, v] of Object.entries(parsed)) {
+      if (v && v.data && typeof v.expiresAt === 'number' && v.expiresAt > now) {
+        siteMetaMemCache.set(k, v);
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function persistSiteMetaCache(): void {
+  if (typeof sessionStorage === 'undefined') return;
+  try {
+    const obj: Record<string, CachedSiteMeta> = {};
+    const entries = Array.from(siteMetaMemCache.entries()).slice(-SITE_META_MAX);
+    for (const [k, v] of entries) {
+      obj[k] = v;
+    }
+    sessionStorage.setItem(SITE_META_CACHE_KEY, JSON.stringify(obj));
+  } catch {
+    // ignore storage quota errors
+  }
+}
+
+export function getKnownSiteMetadataSync(rawUrl: string): SiteMetadata | undefined {
+  hydrateSiteMetaCache();
+  const safeUrl = normalizeWebUrl(rawUrl) || rawUrl;
+  const entry = siteMetaMemCache.get(safeUrl);
+  if (!entry) return undefined;
+  if (Date.now() > entry.expiresAt) {
+    siteMetaMemCache.delete(safeUrl);
+    return undefined;
+  }
+  return entry.data;
+}
+
+export function seedSiteMetadataCache(meta: SiteMetadata): void {
+  hydrateSiteMetaCache();
+  if (!isSafeHttpUrl(meta.url)) return;
+  const ttl = meta.reachable ? SITE_META_TTL_OK_MS : SITE_META_TTL_FAIL_MS;
+  if (siteMetaMemCache.size >= SITE_META_MAX) {
+    const oldest = siteMetaMemCache.keys().next().value;
+    if (oldest !== undefined) siteMetaMemCache.delete(oldest);
+  }
+  siteMetaMemCache.set(meta.url, { data: meta, expiresAt: Date.now() + ttl });
+  persistSiteMetaCache();
+}
+
+export function invalidateSiteMetadataCache(rawUrl: string): void {
+  hydrateSiteMetaCache();
+  const safeUrl = normalizeWebUrl(rawUrl) || rawUrl;
+  siteMetaMemCache.delete(safeUrl);
+  persistSiteMetaCache();
+}
+
+/**
+ * Warms DNS + TLS for an external website or online game origin on hover/open,
+ * without blocking rendering or duplicating link tags.
+ */
+export function preconnectOrigin(rawUrl: string): void {
+  if (typeof document === 'undefined') return;
+  let origin = '';
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return;
+    origin = parsed.origin;
+  } catch {
+    return;
+  }
+  if (!origin || preconnectedOrigins.has(origin) || preconnectedOrigins.size >= PRECONNECT_MAX) {
+    return;
+  }
+  preconnectedOrigins.add(origin);
+  try {
+    const dnsLink = document.createElement('link');
+    dnsLink.rel = 'dns-prefetch';
+    dnsLink.href = origin;
+    document.head.appendChild(dnsLink);
+
+    const pcLink = document.createElement('link');
+    pcLink.rel = 'preconnect';
+    pcLink.href = origin;
+    pcLink.crossOrigin = 'anonymous';
+    document.head.appendChild(pcLink);
+  } catch {
+    // ignore DOM errors
+  }
+}
+
+export async function fetchSiteMetadata(rawUrl: string, bypassCache = false): Promise<SiteMetadata> {
   const safeUrl = normalizeWebUrl(rawUrl) || rawUrl;
   const fallback: SiteMetadata = {
     url: safeUrl,
@@ -482,31 +595,51 @@ export async function fetchSiteMetadata(rawUrl: string): Promise<SiteMetadata> {
 
   if (!isSafeHttpUrl(safeUrl)) return fallback;
 
+  if (!bypassCache) {
+    const cached = getKnownSiteMetadataSync(safeUrl);
+    if (cached) return cached;
+  }
+
+  const existing = siteMetaInFlight.get(safeUrl);
+  if (existing && !bypassCache) return existing;
+
+  const task = (async (): Promise<SiteMetadata> => {
+    try {
+      const res = await fetch(`/api/web/manifest?url=${encodeURIComponent(safeUrl)}`);
+      if (!res.ok) return fallback;
+      const data = (await res.json()) as Partial<SiteMetadata>;
+      const iconCandidate =
+        typeof data.iconUrl === 'string' && isSafeHttpUrl(data.iconUrl)
+          ? data.iconUrl
+          : fallback.iconUrl;
+      const meta: SiteMetadata = {
+        url: typeof data.url === 'string' && isSafeHttpUrl(data.url) ? data.url : safeUrl,
+        title: typeof data.title === 'string' && data.title.trim() ? data.title.trim().slice(0, 64) : fallback.title,
+        description: typeof data.description === 'string' ? data.description.trim().slice(0, 200) : '',
+        iconUrl: iconCandidate,
+        manifestUrl:
+          typeof data.manifestUrl === 'string' && isSafeHttpUrl(data.manifestUrl)
+            ? data.manifestUrl
+            : undefined,
+        embeddable: typeof data.embeddable === 'boolean' ? data.embeddable : true,
+        frameBlockReason:
+          typeof data.frameBlockReason === 'string' && data.frameBlockReason.trim()
+            ? data.frameBlockReason.trim()
+            : undefined,
+        reachable: typeof data.reachable === 'boolean' ? data.reachable : true,
+      };
+      seedSiteMetadataCache({ ...meta, url: safeUrl });
+      if (meta.url !== safeUrl) seedSiteMetadataCache(meta);
+      return meta;
+    } catch {
+      return fallback;
+    }
+  })();
+
+  siteMetaInFlight.set(safeUrl, task);
   try {
-    const res = await fetch(`/api/web/manifest?url=${encodeURIComponent(safeUrl)}`);
-    if (!res.ok) return fallback;
-    const data = (await res.json()) as Partial<SiteMetadata>;
-    const iconCandidate =
-      typeof data.iconUrl === 'string' && isSafeHttpUrl(data.iconUrl)
-        ? data.iconUrl
-        : fallback.iconUrl;
-    return {
-      url: typeof data.url === 'string' && isSafeHttpUrl(data.url) ? data.url : safeUrl,
-      title: typeof data.title === 'string' && data.title.trim() ? data.title.trim().slice(0, 64) : fallback.title,
-      description: typeof data.description === 'string' ? data.description.trim().slice(0, 200) : '',
-      iconUrl: iconCandidate,
-      manifestUrl:
-        typeof data.manifestUrl === 'string' && isSafeHttpUrl(data.manifestUrl)
-          ? data.manifestUrl
-          : undefined,
-      embeddable: typeof data.embeddable === 'boolean' ? data.embeddable : true,
-      frameBlockReason:
-        typeof data.frameBlockReason === 'string' && data.frameBlockReason.trim()
-          ? data.frameBlockReason.trim()
-          : undefined,
-      reachable: true,
-    };
-  } catch {
-    return fallback;
+    return await task;
+  } finally {
+    siteMetaInFlight.delete(safeUrl);
   }
 }

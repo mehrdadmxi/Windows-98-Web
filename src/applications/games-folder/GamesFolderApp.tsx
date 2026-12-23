@@ -14,7 +14,49 @@ import {
   installWebApp,
   isSafeHttpUrl,
   loadInstalledWebApps,
+  preconnectOrigin,
 } from '../../utils/webApps';
+
+const preloadedGameModules = new Set<string>();
+
+function preloadGameChunk(id: AppId | 'web-app'): void {
+  if (preloadedGameModules.has(id)) return;
+  preloadedGameModules.add(id);
+  switch (id) {
+    case 'minesweeper':
+      void import('../../games/minesweeper/MinesweeperApp');
+      break;
+    case 'solitaire':
+      void import('../../games/solitaire/SolitaireApp');
+      break;
+    case 'spider-solitaire':
+      void import('../../games/spider/SpiderSolitaireApp');
+      break;
+    case 'freecell':
+      void import('../../games/freecell/FreeCellApp');
+      break;
+    case 'hearts':
+      void import('../../games/hearts/HeartsApp');
+      break;
+    case 'pinball':
+      void import('../../games/pinball/PinballApp');
+      break;
+    case 'tetris':
+      void import('../../games/tetris/TetrisApp');
+      break;
+    case 'snake':
+      void import('../../games/snake/SnakeApp');
+      break;
+    case 'online-arcade':
+      void import('../../games/online/OnlineArcadeApp');
+      break;
+    case 'web-app':
+      void import('../browser/InstalledWebAppWindow');
+      break;
+    default:
+      break;
+  }
+}
 
 const NATIVE_GAMES: Array<{ id: AppId; name: string; icon: IconName; desc: string }> = [
   { id: 'minesweeper', name: 'Minesweeper', icon: 'minesweeper', desc: 'Classic grid puzzle with chord-click & best times.' },
@@ -41,6 +83,8 @@ const GameFavicon: React.FC<{ src: string; size?: number }> = ({ src, size = 28 
       alt=""
       width={size}
       height={size}
+      loading="lazy"
+      decoding="async"
       referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className="object-contain rounded-[4px] bg-white p-[2px] border border-black/15 shrink-0"
@@ -92,11 +136,18 @@ export const GamesFolderApp: React.FC<{ win: WindowInstance }> = () => {
   }, [webCategory, search]);
 
   const launchInWindow = (game: OnlineWebGame) => {
+    preconnectOrigin(game.url);
+    preloadGameChunk('web-app');
     openApp('web-app', {
       url: game.url,
       title: game.name,
       webAppIconUrl: game.iconUrl,
     });
+  };
+
+  const warmWebGame = (game: OnlineWebGame) => {
+    preconnectOrigin(game.url);
+    preloadGameChunk('web-app');
   };
 
   const installGame = (game: OnlineWebGame) => {
@@ -122,6 +173,7 @@ export const GamesFolderApp: React.FC<{ win: WindowInstance }> = () => {
     return (
       <div
         key={g.id}
+        onMouseEnter={() => warmWebGame(g)}
         className="win98-raised bg-[#f8fafc] hover:bg-[#eef4ff] p-2.5 flex flex-col justify-between gap-2 transition-colors"
       >
         <div className="flex items-start gap-2.5 min-w-0">
@@ -143,6 +195,7 @@ export const GamesFolderApp: React.FC<{ win: WindowInstance }> = () => {
         <div className="flex items-center gap-1.5 pt-1 border-t border-[#e2e8f0]">
           <button
             type="button"
+            onFocus={() => warmWebGame(g)}
             onClick={() => launchInWindow(g)}
             className="win98-btn flex-1 py-1 text-[10.5px] font-bold text-[#15803d] cursor-pointer"
           >
@@ -211,6 +264,8 @@ export const GamesFolderApp: React.FC<{ win: WindowInstance }> = () => {
             </button>
             <button
               type="button"
+              onMouseEnter={() => preloadGameChunk('online-arcade')}
+              onFocus={() => preloadGameChunk('online-arcade')}
               onClick={() => openApp('online-arcade')}
               className="w-full win98-btn px-2 py-1 text-left font-bold text-[#000080] flex items-center gap-1.5 cursor-pointer"
             >
@@ -294,6 +349,8 @@ export const GamesFolderApp: React.FC<{ win: WindowInstance }> = () => {
                 </div>
                 <button
                   type="button"
+                  onMouseEnter={() => preloadGameChunk('online-arcade')}
+                  onFocus={() => preloadGameChunk('online-arcade')}
                   onClick={() => openApp('online-arcade')}
                   className="win98-btn text-black font-bold px-3.5 py-1.5 text-[11.5px] shrink-0 cursor-pointer"
                 >
@@ -310,6 +367,8 @@ export const GamesFolderApp: React.FC<{ win: WindowInstance }> = () => {
                     <button
                       key={g.id}
                       type="button"
+                      onMouseEnter={() => preloadGameChunk(g.id)}
+                      onFocus={() => preloadGameChunk(g.id)}
                       onClick={() => openApp(g.id)}
                       title={g.desc}
                       className="flex flex-col items-center gap-1.5 p-2.5 rounded-[4px] border border-transparent hover:bg-[#e6f0ff] hover:border-[#93c5fd] text-center cursor-default transition-colors"

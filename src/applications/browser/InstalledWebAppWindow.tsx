@@ -10,6 +10,7 @@ import {
   getFaviconForUrl,
   getHostLabel,
   isSafeHttpUrl,
+  preconnectOrigin,
   uninstallWebApp,
   updateInstalledWebApp,
 } from '../../utils/webApps';
@@ -51,6 +52,7 @@ export const InstalledWebAppWindow: React.FC<{ win: WindowInstance }> = ({ win }
   const [app, setApp] = useState<InstalledWebApp | null>(() => resolveApp());
   const [reloadKey, setReloadKey] = useState(0);
   const [frameLoading, setFrameLoading] = useState(true);
+  const [slowLoad, setSlowLoad] = useState(false);
   const [iconFailed, setIconFailed] = useState(false);
   const [confirmUninstall, setConfirmUninstall] = useState(false);
   const frameRef = useRef<HTMLIFrameElement | null>(null);
@@ -85,6 +87,14 @@ export const InstalledWebAppWindow: React.FC<{ win: WindowInstance }> = ({ win }
 
   useEffect(() => {
     setFrameLoading(true);
+    setSlowLoad(false);
+    if (app?.url && isSafeHttpUrl(app.url)) {
+      preconnectOrigin(app.url);
+    }
+    const timer = window.setTimeout(() => {
+      setSlowLoad(true);
+    }, 9000);
+    return () => window.clearTimeout(timer);
   }, [reloadKey, app?.url, app?.openMode]);
 
   if (!app || !isSafeHttpUrl(app.url)) {
@@ -297,27 +307,49 @@ export const InstalledWebAppWindow: React.FC<{ win: WindowInstance }> = ({ win }
           <div className="bg-[#ffffe1] border-b border-[#808080] px-2 py-0.5 text-[10px] flex items-center justify-between gap-2 shrink-0">
             <span className="truncate text-[#333]">
               {frameLoading
-                ? `Loading ${getHostLabel(safeUrl)}...`
-                : `Running ${app.name} (${getHostLabel(safeUrl)}). Blank screen? Some sites block embedded windows.`}
+                ? slowLoad
+                  ? `Still waiting for ${getHostLabel(safeUrl)}... Try Reload or New Tab if it appears blank.`
+                  : `Fast-loading ${getHostLabel(safeUrl)}...`
+                : `Running ${app.name} (${getHostLabel(safeUrl)}).`}
             </span>
-            <a
-              href={safeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-[#0000ee] underline whitespace-nowrap font-bold"
-            >
-              Open in New Tab ↗
-            </a>
+            <div className="flex items-center gap-2 shrink-0">
+              {frameLoading && slowLoad && (
+                <button
+                  type="button"
+                  onClick={() => setReloadKey((k) => k + 1)}
+                  className="text-[#000080] underline font-bold cursor-pointer"
+                >
+                  Retry
+                </button>
+              )}
+              <a
+                href={safeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[#0000ee] underline whitespace-nowrap font-bold"
+              >
+                Open in New Tab ↗
+              </a>
+            </div>
           </div>
+          {frameLoading && (
+            <div className="h-[3px] w-full bg-[#dbeafe] overflow-hidden shrink-0">
+              <div className="h-full w-1/3 bg-[#1d4ed8] animate-pulse" />
+            </div>
+          )}
           <iframe
             ref={frameRef}
             key={`${app.id}-${reloadKey}`}
             src={safeUrl}
             title={app.name}
+            loading="eager"
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock"
             referrerPolicy="no-referrer"
             allow="fullscreen; autoplay; gamepad; pointer-lock; accelerometer; gyroscope; clipboard-read; clipboard-write"
-            onLoad={() => setFrameLoading(false)}
+            onLoad={() => {
+              setFrameLoading(false);
+              setSlowLoad(false);
+            }}
             className="flex-1 w-full border-0 bg-white"
           />
         </div>

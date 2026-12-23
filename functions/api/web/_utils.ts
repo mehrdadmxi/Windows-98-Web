@@ -476,79 +476,151 @@ export function parseDuckDuckGoHtml(html: string, maxResults = 15): WebSearchRes
   return results;
 }
 
+const SEARCH_CACHE_TTL_MS = 5 * 60 * 1000;
+const SEARCH_CACHE_MAX = 80;
+const READER_CACHE_TTL_MS = 5 * 60 * 1000;
+const READER_CACHE_MAX = 60;
+
+interface CacheEntry<T> {
+  value: T;
+  expiresAt: number;
+}
+
+const searchMemoryCache = new Map<string, CacheEntry<WebSearchResult[]>>();
+const searchInFlight = new Map<string, Promise<WebSearchResult[]>>();
+const readerMemoryCache = new Map<string, CacheEntry<ReaderPayload>>();
+
+function readTtlCache<T>(map: Map<string, CacheEntry<T>>, key: string): T | null {
+  const entry = map.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    map.delete(key);
+    return null;
+  }
+  // Refresh LRU order
+  map.delete(key);
+  map.set(key, entry);
+  return entry.value;
+}
+
+function writeTtlCache<T>(map: Map<string, CacheEntry<T>>, key: string, value: T, ttlMs: number, maxSize: number): void {
+  if (map.size >= maxSize) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey !== undefined) map.delete(oldestKey);
+  }
+  map.set(key, { value, expiresAt: Date.now() + ttlMs });
+}
+
+export function getCachedReader(url: string): ReaderPayload | null {
+  return readTtlCache(readerMemoryCache, url);
+}
+
+export function setCachedReader(url: string, payload: ReaderPayload): void {
+  writeTtlCache(readerMemoryCache, url, payload, READER_CACHE_TTL_MS, READER_CACHE_MAX);
+}
+
 export async function runLiveWebSearch(query: string, signal: AbortSignal): Promise<WebSearchResult[]> {
   const trimmed = query.trim().slice(0, 160);
   if (!trimmed) return [];
 
-  const isPersian = /[\u0600-\u06FF]/.test(trimmed);
-  const results: WebSearchResult[] = [];
-  const seen = new Set<string>();
+  const cacheKey = trimmed.toLowerCase();
+  const cached = readTtlCache(searchMemoryCache, cacheKey);
+  if (cached) return cached;
 
-  const pushUnique = (item: WebSearchResult) => {
-    if (seen.has(item.url) || results.length >= 20) return;
-    seen.add(item.url);
-    results.push(item);
-  };
+  const existing = searchInFlight.get(cacheKey);
+  if (existing) return existing;
 
-  // 1. Live DuckDuckGo HTML organic search
-  try {
-    const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(trimmed)}`;
-    const ddgRes = await fetch(ddgUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
-        'Accept-Language': isPersian ? 'fa,en;q=0.7' : 'en-US,en;q=0.9,fa;q=0.5',
-      },
-      signal,
-    });
-    if (ddgRes.ok) {
-      const ddgHtml = await readTextLimited(ddgRes, 300000);
-      for (const r of parseDuckDuckGoHtml(ddgHtml, 14)) {
-        pushUnique(r);
-      }
-    }
-  } catch {
-    // Fall back to Wikipedia OpenSearch below
-  }
+  const task = (async () => {
+    const isPersian = /[\u0600-\u06FF]/.test(trimmed);
 
-  // 2. Wikipedia OpenSearch (FA / EN) for fast reliable encyclopedia answers
-  const wikiHosts: Array<{ host: string; source: 'wiki-fa' | 'wiki-en'; icon: string }> = isPersian
-    ? [
-        { host: 'fa.wikipedia.org', source: 'wiki-fa', icon: 'https://fa.wikipedia.org/static/apple-touch/wikipedia.png' },
-        { host: 'en.wikipedia.org', source: 'wiki-en', icon: 'https://en.wikipedia.org/static/apple-touch/wikipedia.png' },
-      ]
-    : [
-        { host: 'en.wikipedia.org', source: 'wiki-en', icon: 'https://en.wikipedia.org/static/apple-touch/wikipedia.png' },
-      ];
-
-  for (const w of wikiHosts) {
-    if (results.length >= 18) break;
-    try {
-      const apiUrl = `https://${w.host}/w/api.php?action=opensearch&search=${encodeURIComponent(trimmed)}&limit=5&namespace=0&format=json`;
-      const resp = await fetch(apiUrl, {
-        headers: { 'User-Agent': 'Windows98WebBrowser/1.0' },
-        signal,
-      });
-      if (!resp.ok) continue;
-      const data = (await resp.json()) as [string, string[], string[], string[]];
-      const titles = Array.isArray(data?.[1]) ? data[1] : [];
-      const descs = Array.isArray(data?.[2]) ? data[2] : [];
-      const urls = Array.isArray(data?.[3]) ? data[3] : [];
-      for (let i = 0; i < titles.length; i++) {
-        const u = urls[i];
-        if (!u || !validatePublicHttpUrl(u)) continue;
-        pushUnique({
-          title: String(titles[i]).slice(0, 120),
-          url: u,
-          snippet: String(descs[i] || `Wikipedia article on ${titles[i]}`).slice(0, 240),
-          domain: w.host,
-          iconUrl: w.icon,
-          source: w.source,
+    const ddgPromise: Promise<WebSearchResult[]> = (async () => {
+      try {
+        const ddgUrl = `https://html.duckduckgo.com/html/?q=${encodeURIComponent(trimmed)}`;
+        const ddgRes = await fetch(ddgUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+            'Accept-Language': isPersian ? 'fa,en;q=0.7' : 'en-US,en;q=0.9,fa;q=0.5',
+          },
+          signal,
         });
+        if (!ddgRes.ok) return [];
+        const ddgHtml = await readTextLimited(ddgRes, 260000);
+        return parseDuckDuckGoHtml(ddgHtml, 14);
+      } catch {
+        return [];
       }
-    } catch {
-      // ignore wiki fallback errors
-    }
-  }
+    })();
 
-  return results;
+    const wikiHosts: Array<{ host: string; source: 'wiki-fa' | 'wiki-en'; icon: string }> = isPersian
+      ? [
+          { host: 'fa.wikipedia.org', source: 'wiki-fa', icon: 'https://fa.wikipedia.org/static/apple-touch/wikipedia.png' },
+          { host: 'en.wikipedia.org', source: 'wiki-en', icon: 'https://en.wikipedia.org/static/apple-touch/wikipedia.png' },
+        ]
+      : [
+          { host: 'en.wikipedia.org', source: 'wiki-en', icon: 'https://en.wikipedia.org/static/apple-touch/wikipedia.png' },
+        ];
+
+    const wikiPromises = wikiHosts.map(async (w): Promise<WebSearchResult[]> => {
+      try {
+        const apiUrl = `https://${w.host}/w/api.php?action=opensearch&search=${encodeURIComponent(trimmed)}&limit=5&namespace=0&format=json`;
+        const resp = await fetch(apiUrl, {
+          headers: { 'User-Agent': 'Windows98WebBrowser/1.0' },
+          signal,
+        });
+        if (!resp.ok) return [];
+        const data = (await resp.json()) as [string, string[], string[], string[]];
+        const titles = Array.isArray(data?.[1]) ? data[1] : [];
+        const descs = Array.isArray(data?.[2]) ? data[2] : [];
+        const urls = Array.isArray(data?.[3]) ? data[3] : [];
+        const items: WebSearchResult[] = [];
+        for (let i = 0; i < titles.length; i++) {
+          const u = urls[i];
+          if (!u || !validatePublicHttpUrl(u)) continue;
+          items.push({
+            title: String(titles[i]).slice(0, 120),
+            url: u,
+            snippet: String(descs[i] || `Wikipedia article on ${titles[i]}`).slice(0, 240),
+            domain: w.host,
+            iconUrl: w.icon,
+            source: w.source,
+          });
+        }
+        return items;
+      } catch {
+        return [];
+      }
+    });
+
+    // Run DuckDuckGo and Wikipedia sources concurrently to cut latency sharply
+    const [ddgSettled, ...wikiSettled] = await Promise.allSettled([ddgPromise, ...wikiPromises]);
+
+    const results: WebSearchResult[] = [];
+    const seen = new Set<string>();
+    const pushUnique = (item: WebSearchResult) => {
+      if (seen.has(item.url) || results.length >= 20) return;
+      seen.add(item.url);
+      results.push(item);
+    };
+
+    if (ddgSettled.status === 'fulfilled') {
+      for (const r of ddgSettled.value) pushUnique(r);
+    }
+    for (const w of wikiSettled) {
+      if (w.status === 'fulfilled') {
+        for (const r of w.value) pushUnique(r);
+      }
+    }
+
+    if (results.length > 0) {
+      writeTtlCache(searchMemoryCache, cacheKey, results, SEARCH_CACHE_TTL_MS, SEARCH_CACHE_MAX);
+    }
+    return results;
+  })();
+
+  searchInFlight.set(cacheKey, task);
+  try {
+    return await task;
+  } finally {
+    searchInFlight.delete(cacheKey);
+  }
 }

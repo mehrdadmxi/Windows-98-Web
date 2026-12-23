@@ -367,16 +367,20 @@ export async function onRequestGet(context: CfContext): Promise<Response> {
       }
     }
 
-    return jsonResponse({
-      url: finalUrl.toString(),
-      title: title.slice(0, 64),
-      description: description.slice(0, 200),
-      iconUrl,
-      manifestUrl: manifestUrl || undefined,
-      embeddable: frameCheck.embeddable,
-      frameBlockReason: frameCheck.reason,
-      reachable: res.ok,
-    });
+    return jsonResponse(
+      {
+        url: finalUrl.toString(),
+        title: title.slice(0, 64),
+        description: description.slice(0, 200),
+        iconUrl,
+        manifestUrl: manifestUrl || undefined,
+        embeddable: frameCheck.embeddable,
+        frameBlockReason: frameCheck.reason,
+        reachable: res.ok,
+      },
+      200,
+      res.ok ? 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400' : 'no-store'
+    );
   } catch {
     return jsonResponse({
       url: validated.toString(),

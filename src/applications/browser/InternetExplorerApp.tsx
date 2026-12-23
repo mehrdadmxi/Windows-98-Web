@@ -14,15 +14,19 @@ import {
   fetchSiteMetadata,
   getFaviconForUrl,
   getHostLabel,
+  getKnownSiteMetadataSync,
   installWebApp,
+  invalidateSiteMetadataCache,
   isInternalPortalUrl,
   isSafeHttpUrl,
   loadBookmarks,
   loadBrowserHistory,
   loadInstalledWebApps,
   normalizeWebUrl,
+  preconnectOrigin,
   saveBookmarks,
   saveBrowserHistory,
+  seedSiteMetadataCache,
   uninstallWebApp,
   updateInstalledWebApp,
 } from '../../utils/webApps';
@@ -170,6 +174,50 @@ function getTabLabel(url: string, installedApps: InstalledWebApp[], customTitle?
   return 'Page';
 }
 
+const persistentReaderCache = new Map<string, ReaderPayload>();
+const persistentSearchCache = new Map<string, WebSearchResult[]>();
+const readerPrefetchInFlight = new Set<string>();
+const MAX_CLIENT_CACHE = 50;
+
+function saveClientCache<T>(map: Map<string, T>, key: string, value: T): void {
+  if (map.size >= MAX_CLIENT_CACHE) {
+    const oldest = map.keys().next().value;
+    if (oldest !== undefined) map.delete(oldest);
+  }
+  map.set(key, value);
+}
+
+function prefetchReaderUrl(url: string): void {
+  if (!isSafeHttpUrl(url)) return;
+  preconnectOrigin(url);
+  if (persistentReaderCache.has(url) || readerPrefetchInFlight.has(url)) return;
+  readerPrefetchInFlight.add(url);
+  fetch(`/api/web/reader?url=${encodeURIComponent(url)}`)
+    .then(async (res) => {
+      if (!res.ok) return;
+      const data = (await res.json()) as ReaderPayload & { error?: string };
+      if (data && !data.error && data.url) {
+        saveClientCache(persistentReaderCache, url, data);
+        saveClientCache(persistentReaderCache, data.url, data);
+        seedSiteMetadataCache({
+          url: data.url,
+          title: data.title,
+          description: data.description,
+          iconUrl: data.iconUrl,
+          embeddable: data.embeddable,
+          frameBlockReason: data.frameBlockReason,
+          reachable: data.reachable,
+        });
+      }
+    })
+    .catch(() => {
+      // silent prefetch failure
+    })
+    .finally(() => {
+      readerPrefetchInFlight.delete(url);
+    });
+}
+
 const SafeSiteIcon: React.FC<{ src?: string; size?: number; className?: string }> = ({
   src,
   size = 20,
@@ -187,6 +235,8 @@ const SafeSiteIcon: React.FC<{ src?: string; size?: number; className?: string }
         alt=""
         width={size}
         height={size}
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
         className={`object-contain shrink-0 rounded-[4px] bg-white border border-black/10 ${className}`}
@@ -232,18 +282,52 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
   const [catalogCategory, setCatalogCategory] = useState<string>('All');
   const [catalogSearch, setCatalogSearch] = useState<string>('');
   const [catalogModeFilter, setCatalogModeFilter] = useState<'all' | 'window' | 'external'>('all');
-  const [readerCache, setReaderCache] = useState<Record<string, ReaderPayload>>({});
+  const [readerCache, setReaderCache] = useState<Record<string, ReaderPayload>>(() =>
+    Object.fromEntries(persistentReaderCache.entries())
+  );
   const [readerLoading, setReaderLoading] = useState<Record<string, boolean>>({});
   const [readerError, setReaderError] = useState<Record<string, string>>({});
-  const [searchResultsCache, setSearchResultsCache] = useState<Record<string, WebSearchResult[]>>({});
+  const [searchResultsCache, setSearchResultsCache] = useState<Record<string, WebSearchResult[]>>(() =>
+    Object.fromEntries(persistentSearchCache.entries())
+  );
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const lastParamUrlRef = useRef<string | undefined>(win.params?.url);
+  const hoverPrefetchTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (hoverPrefetchTimerRef.current !== null) {
+        window.clearTimeout(hoverPrefetchTimerRef.current);
+      }
+    };
+  }, []);
+
+  const scheduleHoverPrefetch = (url: string, withReader = false) => {
+    if (!isSafeHttpUrl(url)) return;
+    preconnectOrigin(url);
+    if (!withReader || persistentReaderCache.has(url)) return;
+    if (hoverPrefetchTimerRef.current !== null) {
+      window.clearTimeout(hoverPrefetchTimerRef.current);
+    }
+    hoverPrefetchTimerRef.current = window.setTimeout(() => {
+      prefetchReaderUrl(url);
+    }, 180);
+  };
+
+  const cancelHoverPrefetch = () => {
+    if (hoverPrefetchTimerRef.current !== null) {
+      window.clearTimeout(hoverPrefetchTimerRef.current);
+      hoverPrefetchTimerRef.current = null;
+    }
+  };
 
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0];
   const currentUrl = activeTab.history[activeTab.histIdx];
-  const currentSiteMeta = isSafeHttpUrl(currentUrl) ? siteMetaCache[currentUrl] : undefined;
+  const currentSiteMeta = isSafeHttpUrl(currentUrl)
+    ? siteMetaCache[currentUrl] || getKnownSiteMetadataSync(currentUrl)
+    : undefined;
   const activeSearchQuery = currentUrl.startsWith('search://web') ? safeDecodeQuery(currentUrl) : '';
   const activeViewMode: 'frame' | 'reader' =
     activeTab.viewMode === 'reader'
@@ -290,9 +374,16 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
     setAddress(currentUrl);
   }, [activeTabId, currentUrl]);
 
-  // Fetch safe metadata/embeddability status for real HTTP/HTTPS URLs
+  // Fetch safe metadata/embeddability status for real HTTP/HTTPS URLs (skipped when Reader View is active)
   useEffect(() => {
-    if (!isSafeHttpUrl(currentUrl) || siteMetaCache[currentUrl]) return;
+    if (!isSafeHttpUrl(currentUrl)) return;
+    preconnectOrigin(currentUrl);
+    if (siteMetaCache[currentUrl] || activeViewMode === 'reader') return;
+    const syncMeta = getKnownSiteMetadataSync(currentUrl);
+    if (syncMeta) {
+      setSiteMetaCache((prev) => ({ ...prev, [currentUrl]: syncMeta }));
+      return;
+    }
     let cancelled = false;
     void fetchSiteMetadata(currentUrl).then((meta) => {
       if (cancelled) return;
@@ -308,7 +399,7 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
     return () => {
       cancelled = true;
     };
-  }, [currentUrl, siteMetaCache, activeTab.id]);
+  }, [currentUrl, siteMetaCache, activeTab.id, activeViewMode]);
 
   // Keep search input synced when navigating to search://web?q=...
   useEffect(() => {
@@ -340,9 +431,13 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
           setSearchError(data.error || 'Could not reach search service right now.');
           return;
         }
+        const nextResults = Array.isArray(data.results) ? data.results : [];
+        if (nextResults.length > 0) {
+          saveClientCache(persistentSearchCache, activeSearchQuery, nextResults);
+        }
         setSearchResultsCache((prev) => ({
           ...prev,
-          [activeSearchQuery]: Array.isArray(data.results) ? data.results : [],
+          [activeSearchQuery]: nextResults,
         }));
       })
       .catch(() => {
@@ -359,7 +454,20 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
   // Fetch Safe In-Site Reader View JSON whenever a site blocks framing or user picks Reader mode
   useEffect(() => {
     if (!isSafeHttpUrl(currentUrl) || activeViewMode !== 'reader') return;
-    if (readerCache[currentUrl] || readerLoading[currentUrl] || readerError[currentUrl]) return;
+    if (readerCache[currentUrl]) return;
+    const warmCached = persistentReaderCache.get(currentUrl);
+    if (warmCached) {
+      setReaderCache((prev) => ({ ...prev, [currentUrl]: warmCached }));
+      setTabs((prev) =>
+        prev.map((tab) =>
+          tab.id === activeTab.id && tab.history[tab.histIdx] === currentUrl
+            ? { ...tab, title: warmCached.title || getHostLabel(currentUrl), loading: false }
+            : tab
+        )
+      );
+      return;
+    }
+    if (readerLoading[currentUrl] || readerError[currentUrl]) return;
     let cancelled = false;
     setReaderLoading((prev) => ({ ...prev, [currentUrl]: true }));
     setReaderError((prev) => {
@@ -378,6 +486,19 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
           }));
           return;
         }
+        saveClientCache(persistentReaderCache, currentUrl, data);
+        saveClientCache(persistentReaderCache, data.url, data);
+        const derivedMeta: SiteMetadata = {
+          url: data.url,
+          title: data.title,
+          description: data.description,
+          iconUrl: data.iconUrl,
+          embeddable: data.embeddable,
+          frameBlockReason: data.frameBlockReason,
+          reachable: data.reachable,
+        };
+        seedSiteMetadataCache({ ...derivedMeta, url: currentUrl });
+        setSiteMetaCache((prev) => ({ ...prev, [currentUrl]: derivedMeta }));
         setReaderCache((prev) => ({ ...prev, [currentUrl]: data }));
         setTabs((prev) =>
           prev.map((tab) =>
@@ -445,6 +566,9 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
       url = `search://web?q=${encodeURIComponent(trimmed)}`;
     }
 
+    if (isSafeHttpUrl(url)) {
+      preconnectOrigin(url);
+    }
     const tabId = targetTabId || activeTab.id;
     setTabs((prev) =>
       prev.map((t) => {
@@ -530,6 +654,8 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
 
   const reloadCurrentTab = () => {
     if (isSafeHttpUrl(currentUrl)) {
+      invalidateSiteMetadataCache(currentUrl);
+      persistentReaderCache.delete(currentUrl);
       setTabs((prev) =>
         prev.map((t) =>
           t.id === activeTab.id ? { ...t, reloadKey: t.reloadKey + 1, loading: true } : t
@@ -551,6 +677,7 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
         return copy;
       });
     } else if (currentUrl.startsWith('search://web') && activeSearchQuery) {
+      persistentSearchCache.delete(activeSearchQuery);
       setSearchResultsCache((prev) => {
         const copy = { ...prev };
         delete copy[activeSearchQuery];
@@ -1500,6 +1627,8 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
                                 type="button"
                                 className="text-[13px] font-bold text-[#0000ee] hover:underline text-left w-full"
                                 style={{ textAlign: isRtlItem ? 'right' : 'left' }}
+                                onMouseEnter={() => scheduleHoverPrefetch(result.url, result.source !== 'web')}
+                                onMouseLeave={cancelHoverPrefetch}
                                 onClick={() => navigate(result.url)}
                               >
                                 {result.title}
@@ -1522,6 +1651,8 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
                               type="button"
                               className="win98-btn px-2 py-0.5 text-[10px] font-bold text-[#000080]"
                               title="Open directly in Safe Reader Mode inside this window"
+                              onMouseEnter={() => scheduleHoverPrefetch(result.url, true)}
+                              onMouseLeave={cancelHoverPrefetch}
                               onClick={() => navigate(result.url, undefined, 'reader')}
                             >
                               Reader
@@ -1825,6 +1956,8 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
                         <img
                           src={currentReader.heroImage}
                           alt={currentReader.title}
+                          decoding="async"
+                          fetchPriority="high"
                           referrerPolicy="no-referrer"
                           className="w-full max-h-[300px] object-cover border border-[#d0d7e2] bg-[#f4f7fb]"
                         />
@@ -1888,6 +2021,8 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
                               <img
                                 src={img.src}
                                 alt={img.alt}
+                                loading="lazy"
+                                decoding="async"
                                 referrerPolicy="no-referrer"
                                 className="w-full h-[110px] object-cover"
                               />
@@ -1910,6 +2045,8 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
                           <button
                             key={link.url}
                             type="button"
+                            onMouseEnter={() => scheduleHoverPrefetch(link.url, true)}
+                            onMouseLeave={cancelHoverPrefetch}
                             onClick={() => navigate(link.url, undefined, 'reader')}
                             className="text-start px-2.5 py-1.5 border border-[#d0d7e2] bg-[#f8fafc] hover:bg-[#eef4ff] hover:border-[#000080] flex items-center justify-between gap-2 min-w-0"
                           >
@@ -1936,15 +2073,21 @@ export const InternetExplorerApp: React.FC<{ win: WindowInstance }> = ({ win }) 
           <div className="bg-[#ffffe1] border-b border-[#808080] px-2 py-1 text-[10.5px] flex items-center justify-between gap-2 shrink-0 flex-wrap">
             <span className="truncate text-[#333]">
               {activeTab.loading
-                ? `Loading ${getHostLabel(currentUrl)}...`
+                ? `Fast-loading ${getHostLabel(currentUrl)}...`
                 : `Viewing ${getHostLabel(currentUrl)} live. Blank frame? Click Reader View.`}
             </span>
             {modeSwitchControls}
           </div>
+          {activeTab.loading && (
+            <div className="h-[3px] w-full bg-[#dbeafe] overflow-hidden shrink-0">
+              <div className="h-full w-1/3 bg-[#1d4ed8] animate-pulse" />
+            </div>
+          )}
           <iframe
             key={`${activeTab.id}-${currentUrl}-${activeTab.reloadKey}`}
             src={currentUrl}
             title={activeTab.title || getHostLabel(currentUrl)}
+            loading="eager"
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads allow-pointer-lock"
             referrerPolicy="no-referrer"
             allow="fullscreen; autoplay; gamepad; pointer-lock; accelerometer; gyroscope; clipboard-read; clipboard-write"
